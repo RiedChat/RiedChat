@@ -63,3 +63,7 @@
   background:none; border:1px solid var(--ink); border-radius:var(--r-round); color:var(--ink); font-size:0.6875rem; padding:5px 11px;
   cursor:pointer; font-family:'IBM Plex Mono',monospace; text-transform:uppercase;
 }
+
+/* Низкий экран (открыта клавиатура, альбомная ориентация): форма прокручивается, а не обрезается сверху. */
+#login-screen{ overflow-y:auto; padding:16px 0; }
+.login-box{ margin:auto; }

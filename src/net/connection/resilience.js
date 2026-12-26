@@ -34,9 +34,10 @@ function forceReconnect(){
 
 let checking = false; // не запускаем вторую проверку поверх идущей
 export async function reconnectIfNeeded(){
-  if(checking) return;
+  // Подключение уже идёт - не рвём его вторым. Зависшее дольше 30 с перезапускаем.
+  if(checking || state.publishingVCard || Date.now() - (state.connectingSince || 0) < 30 * 1000) return;
   checking = true;
-  try{ if(!(await pingServer(6000))) forceReconnect(); }
+  try{ if(!(await pingServer(6000)) && !state.publishingVCard) forceReconnect(); }
   finally{ checking = false; }
 }
 

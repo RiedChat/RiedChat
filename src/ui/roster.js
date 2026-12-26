@@ -1,15 +1,15 @@
 // ===================== ui/roster.js =====================
 // Рендер списка контактов (ростера) в сайдбаре.
 import { $, isUnread, nickOf, contactName } from '../core/dom-utils.js';
-import { ICON_LOCK_CLOSED } from '../core/icons.js';
+import { icon } from '../core/icons.js';
 import { cx, html, raw, setHTML } from '../core/safe-html.js';
 import { state, messagesOf } from '../core/state.js';
 import { splitQuotedBody } from '../core/text-patterns.js';
-import { omemo } from '../crypto/omemo/state.js';
 import { t } from '../i18n/t.js';
 
 import { mediaLabelFor } from './chat-view/message-body-html.js';
 import { contactAvatarHtml } from './contact-view.js';
+import { labelHtml, callHtml } from './media-labels.js';
 
 // Текст превью последнего сообщения: снимает блок цитаты (">author:\n>текст\n\n", core/text-patterns.js), заменяет ссылки на медиа меткой; если своего текста не осталось (ответ на медиа без подписи) - показывает, на что отвечали.
 function previewText(lastMsg){
@@ -17,8 +17,8 @@ function previewText(lastMsg){
   const body = (quoteSplit?.rest ?? lastMsg.body ?? '').trim();
   const label = mediaLabelFor(body);
   if(label) return label;
-  if(body) return body;
-  if(quoteSplit) return t('roster.quotedPrefix', { quoted: quoteSplit.quoted });
+  if(body) return lastMsg.call ? callHtml(body) : body;
+  if(quoteSplit) return html`${raw(icon('reply'))} ${labelHtml(t('roster.quotedPrefix', { quoted: quoteSplit.quoted }))}`;
   return t('roster.fileFallback');
 }
 
@@ -33,11 +33,7 @@ function buildRosterRow(jid){
   row.dataset.jid = jid;
   const msgs = messagesOf(jid);
   const lastMsg = msgs.at(-1);
-  // Замок - только при подтверждённом OMEMO (chatSupport[jid] === true); false и undefined (disco#info не проверялся) не различаем (в отличие от бейджа в шапке, chat-head.js:updateOmemoBadge).
-  const lockBadge = omemo.chatSupport[jid] === true
-    ? html` <span title="${t('roster.omemoAvailableTitle')}">${raw(ICON_LOCK_CLOSED)}</span>`
-    : '';
-  const sub = lastMsg ? (lastMsg.out ? t('roster.youPrefix') : '') + previewText(lastMsg) : nickOf(jid);
+  const sub = lastMsg ? html`${lastMsg.out ? t('roster.youPrefix') : ''}${previewText(lastMsg)}` : nickOf(jid);
   // Непрочитанные - входящие с read===false (net/messaging/incoming.js). Записи без поля read считаются прочитанными.
   const unreadCount = msgs.filter(isUnread).length;
   const unreadBadge = unreadCount
@@ -47,7 +43,7 @@ function buildRosterRow(jid){
     <div class="avatar">${contactAvatarHtml(c, jid)}</div>
     <div class="${cx('presence-dot', c.presence === 'online' && 'online')}"></div>
     <div class="roster-meta">
-      <div class="roster-name">${contactName(jid)}${lockBadge}</div>
+      <div class="roster-name">${contactName(jid)}</div>
       <div class="roster-sub">${sub}</div>
     </div>
     ${unreadBadge}`);
@@ -73,8 +69,20 @@ export function renderRoster(){
 }
 
 // Перерисовывает одну строку ростера (аватар/превью/бейдж непрочитанных/замок) вместо полной пересборки: раньше прочтение чата (unread-tracking.js:markChatRead) или одно сообщение вызывали renderRoster() с пересозданием всех строк. Порядок зависит только от имени (sortedRosterJids), поэтому замена на месте сортировку не портит. Если строки нет в DOM (новый контакт, пустой ростер) - полный renderRoster().
+const dirtyRows = new Set();
+
 export function patchRosterRow(jid){
+  if(!dirtyRows.size) requestAnimationFrame(() => {
+    const jids = [...dirtyRows];
+    dirtyRows.clear();
+    jids.forEach(redrawRosterRow);
+  });
+  dirtyRows.add(jid);
+}
+
+function redrawRosterRow(jid){
   const el = $('roster');
+  if(!el) return;
   const existing = el.querySelector('.roster-item[data-jid="' + CSS.escape(jid) + '"]');
   if(!existing){ renderRoster(); return; }
   existing.replaceWith(buildRosterRow(jid));

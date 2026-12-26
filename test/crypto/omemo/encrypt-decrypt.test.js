@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// НЕ РЕАЛИЗОВАНО: round-trip encryptFor(Alice) → decryptStanza(Bob).
+// НЕ РЕАЛИЗОВАНО: round-trip encryptFor(Alice) -> decryptStanza(Bob).
 // Причина - libsignal-protocol.js (emscripten/asm.js): в Node/jsdom V8 не компилирует его как asm.js,
 // и SessionCipher.encrypt() падает на первом X3DH ("Tried to convert a non-string of type object
 // to an array buffer") - воспроизводится и без кода проекта. В браузере работает.

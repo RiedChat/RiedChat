@@ -2,10 +2,9 @@
 // Обработчики служебных станз (не обычное сообщение). Проверяются по очереди, первый совпавший
 // обрабатывает станзу и останавливает разбор. Новый тип станзы = новый элемент массива.
 import { NS_CHAT_MARKERS, NS_PUBSUB_EVENT, NS_LAST_MESSAGE_CORRECTION, NS_CALL } from '../../../core/constants.js';
+import { runHookLoaded } from '../../../core/modules.js';
 import { omemo } from '../../../crypto/omemo/state.js';
-import { handleDisplayedMarker } from '../displayed-marker.js';
 
-import { handleCallSignal } from './call-signal.js';
 import { handleCorrection } from './correction.js';
 
 // В станзе есть дочерний элемент tag в неймспейсе ns.
@@ -22,7 +21,7 @@ export const earlyHandlers = [
     // Тип открыт (core/constants.js:NS_CALL), payload (SDP/candidate) - только в <encrypted>.
     // В state.messages/рендер чата не попадает.
     match: (stanza) => hasChild(stanza, 'call-signal', NS_CALL),
-    handle: handleCallSignal,
+    handle: (stanza, bare) => runHookLoaded('callSignal', stanza, bare),
   },
   {
     // XEP-0308: заменяем текст на месте в state.messages, новую запись не добавляем.
@@ -40,6 +39,6 @@ export const earlyHandlers = [
     // XEP-0333: собеседник реально ПОКАЗАЛ сообщение с этим id - красим галочки наших исходящих
     // до него в "прочитано" (двойная галочка).
     match: (stanza) => hasChild(stanza, 'displayed', NS_CHAT_MARKERS),
-    handle: (stanza, bare) => handleDisplayedMarker(bare, stanza.querySelector('displayed').getAttribute('id')),
+    handle: (stanza, bare) => runHookLoaded('displayedReceived', bare, stanza.querySelector('displayed').getAttribute('id')),
   },
 ];

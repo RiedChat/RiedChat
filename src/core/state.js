@@ -2,6 +2,7 @@
 // Единый объект состояния приложения (runtime-данные текущей сессии).
 
 export const state = {
+  connectingSince: 0,
   connection: null,
   myJid: '',
   myBareJid: '',
@@ -13,16 +14,16 @@ export const state = {
   messages: {},
   activeChat: null,
   // {id, bareJid, direction:'in'|'out', status, pc, localStream, remoteStream} | null; один звонок за раз
-  // (features/call/call-state.js). status: 'ringing-out' | 'ringing-in' | 'connecting' | 'active' | 'ended'
+  // (modules/calls/call-state.js). status: 'ringing-out' | 'ringing-in' | 'connecting' | 'active' | 'ended'
   call: null,
   uploadComponentJid: null,
   // Доверенные хосты aesgcm://-вложений: upload-компонент (disco#items) + get/put-хосты из ответов слота
   // (net/upload/slot.js). Остальные отклоняет net/media-worker/fetch-decrypt.js.
   trustedUploadHosts: [],
   replyTo: null,    // {author, text} | null - активная цитата над полем ввода
-  // {id} | null - редактируемое своё сообщение (features/message-edit.js); взаимоисключающе с replyTo
+  // {id} | null - редактируемое своё сообщение (modules/message-edit); взаимоисключающе с replyTo
   editing: null,
-  // Set<msg.id> выбранных для удаления либо null (режим выключен; features/message-select/). Пока не null, свайп и
+  // Set<msg.id> выбранных для удаления либо null (режим выключен; modules/message-select/). Пока не null, свайп и
   // редактирование отключены. Удаление только локальное.
   selecting: null,
   // {wsUrl,jid,password} | null - то, что сейчас зашифровано в LS_KEY (net/connection/connect.js persistAccount);
@@ -33,6 +34,10 @@ export const state = {
   // спрашивался бы дважды.
   vaultBlob: null,
 };
+
+// Резолвится после первого ответа на запрос ростера (net/roster.js): до этого неизвестно, кого мы добавляли сами.
+export let markRosterLoaded;
+export const rosterLoaded = new Promise(resolve => { markRosterLoaded = resolve; });
 
 // Создаёт запись ростера и тред сообщений для jid, если их ещё нет.
 export function ensureChat(jid){

@@ -1,35 +1,21 @@
 // ============ ui/chat-view/media-loader/encrypted-media.js ============
 // Скачивает и расшифровывает aesgcm://, подменяет плейсхолдер на <img>/<video>/<audio> с blob-URL (или ссылкой-фолбэком при ошибке).
-import { $, isNearBottom, scrollToBottom } from '../../../core/dom-utils.js';
+import { playQuietly } from '../../../core/dom-utils.js';
 import { icon } from '../../../core/icons.js';
+import { loadModules, hasHook, runHook } from '../../../core/modules.js';
 import { html, raw, setHTML } from '../../../core/safe-html.js';
+import { autoload } from '../../../features/autoload-settings.js';
 import { t } from '../../../i18n/t.js';
-import { fileNameOf } from '../../../net/media/mime-kind.js';
-import { mountVoicePlayer } from '../../voice-player/mount.js';
-import { videoBoxClass, imageLinkHtml, loadingHtml, loadingPercentText, GLYPH_LOADING, BLANK_LINK_ATTRS } from '../media-placeholder.js';
-import { mediaTraits } from '../media-traits.js';
-import { applyVideoPoster } from '../video-poster/index.js';
+import { fileNameOf, kindOf, extOf, categoryOf } from '../../../net/media/mime-kind.js';
+import { media } from '../../../net/media.js';
+import { loadingHtml, loadingPercentText, deferredFrameHtml, TAP_LOAD_CLASS, ICON_LOADING, BLANK_LINK_ATTRS } from '../media-placeholder.js';
+import { describeMedia } from '../media-traits.js';
 
 import { deferUntilTap, decryptInto } from './defer-until-tap.js';
 
 const GUESSED_EXT = { image: '.jpg', video: '.mp4', audio: '.mp3' };
-
-// Прижимаем список к низу в двух кадрах: второй нужен фото/видео, чьи размеры применяются к layout не сразу.
-function rescrollToBottom(messagesEl){
-  requestAnimationFrame(() => {
-    scrollToBottom(messagesEl);
-    requestAnimationFrame(() => scrollToBottom(messagesEl));
-  });
-}
-
-// Видео. Кружок - круглый плеер без рамки 16:9, с кнопкой «на весь экран» (.media-expand-btn). Определяем по ссылке (isVideoNote), а не по .bubble.video-note: кружок с цитатой рендерится текстовым пузырём.
-// Обычное видео - рамка 16:9 через padding-top (aspect-ratio не везде в старых WebView), object-fit:cover. preload="auto": файл уже скачан, а "metadata" во многих браузерах не декодирует кадр до Play.
-function renderVideo(host, blobUrl, aesgcmUrl){
-  const { isNote: isNoteVideo } = mediaTraits(aesgcmUrl, 'video');
-  setHTML(host, html`<div class="${videoBoxClass(isNoteVideo)}"><video src="${blobUrl}#t=0.001" controls preload="auto" playsinline${raw(isNoteVideo ? ' loop' : '')}></video><button type="button" class="media-expand-btn" title="${t('media.openFullscreen')}">${raw(icon('expand'))}</button></div>`);
-  // Превью: встроенное в ссылку (thumb-codec.js, upload.js; для кружков - с канваса записи, recording-stop.js). Без него браузер сам показывает кадр благодаря #t=0.001 в src.
-  applyVideoPoster(host.querySelector('video'), aesgcmUrl);
-}
+// Хук модуля по виду вложения. Нет модуля - вложение показывается как файл для скачивания.
+const RENDER_HOOKS = { image: 'renderImage', video: 'renderVideo', audio: 'audioPlayer' };
 
 // Подмена плейсхолдера результатом (или фолбэком при ошибке).
 function renderDecrypted(host, entry, { aesgcmUrl, isMediaOnly, bubble }){
@@ -47,12 +33,8 @@ function renderDecrypted(host, entry, { aesgcmUrl, isMediaOnly, bubble }){
     bubble.dataset.downloadUrl = blobUrl;
     bubble.dataset.downloadName = downloadName;
   }
-  if(kind === 'image'){
-    setHTML(host, imageLinkHtml(blobUrl));
-  } else if(kind === 'video'){
-    renderVideo(host, blobUrl, aesgcmUrl);
-  } else if(kind === 'audio'){
-    mountVoicePlayer(host, blobUrl);
+  if(hasHook(RENDER_HOOKS[kind])){
+    runHook(RENDER_HOOKS[kind], host, blobUrl, aesgcmUrl);
   } else {
     if(isMediaOnly) host.classList.add('media-frame-file');
     // download="${downloadName}" обязателен: иначе браузер подставит blob-идентификатор. То же имя показываем в превью-ссылке.
@@ -60,32 +42,67 @@ function renderDecrypted(host, entry, { aesgcmUrl, isMediaOnly, bubble }){
   }
 }
 
-async function loadEncryptedMedia(host, aesgcmUrl, senderJid){
-  const messagesEl = $('messages');
-  // Запоминаем до загрузки, был ли список внизу: после замены плейсхолдера на фото/видео высота пузыря растёт, и низ нужно прижать снова.
-  const wasNearBottom = messagesEl && isNearBottom(messagesEl);
+// Единственное расшифрованное видео: {host, url, senderJid}.
+let activeVideo = null;
 
+// Выгружает предыдущее видео из памяти и возвращает на его место превью.
+function releaseActiveVideo(){
+  if(!activeVideo) return;
+  const { host, url, senderJid } = activeVideo;
+  activeVideo = null;
+  const video = host.querySelector('video');
+  if(video){
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+  media.release(url);
+  if(!host.isConnected) return;
+  const isFrame = host.classList.contains('media-frame');
+  const bubble = isFrame ? host.closest('.bubble') : null;
+  if(bubble){ delete bubble.dataset.downloadUrl; delete bubble.dataset.downloadName; }
+  host.classList.add(TAP_LOAD_CLASS);
+  setHTML(host, deferredFrameHtml({ ...describeMedia(url, { kind: 'video' }), tag: isFrame ? 'div' : 'span' }));
+  loadDeferredMedia(host, url, true, senderJid);
+}
+
+async function loadEncryptedMedia(host, aesgcmUrl, senderJid, isVideo){
   const updateProgressText = (pct) => {
     if(!host.isConnected) return; // сообщение перерисовано/удалено
     const loadingSpan = host.querySelector('.media-loading');
-    if(loadingSpan) loadingSpan.textContent = GLYPH_LOADING + ' ' + loadingPercentText(pct);
+    if(loadingSpan) setHTML(loadingSpan, html`${raw(ICON_LOADING)} ${loadingPercentText(pct)}`);
   };
   const entry = await decryptInto(host, aesgcmUrl, updateProgressText, senderJid);
-  if(!entry) return; // сообщение перерисовано/удалено
+  if(!entry || entry.released) return; // сообщение перерисовано/удалено или видео уже выгружено
+  await loadModules();
+  if(!host.isConnected || entry.released) return;
   const isMediaOnly = host.classList.contains('media-frame');
   // data-kind/data-download-* нужны свайпу (message-swipe/wire.js): копировать текст или скачивать файл. Только для isMediaOnly; для вложения среди текста свайп копирует текст.
   const bubble = isMediaOnly ? host.closest('.bubble') : null;
 
   renderDecrypted(host, entry, { aesgcmUrl, isMediaOnly, bubble });
-  if(wasNearBottom) rescrollToBottom(messagesEl);
+  const video = isVideo ? host.querySelector('video') : null;
+  if(video) playQuietly(video);
 }
 
-// Настройка «Не загружать видео автоматически» (features/profile/): для видео/аудио/файла вешаем клик вместо немедленной расшифровки. Уже скачанное (IndexedDB) deferUntilTap грузит сразу.
+// Видео и кружки: всегда только превью до нажатия, расшифровано не больше одного.
+// Аудио и файлы - по настройке автозагрузки; уже скачанное (IndexedDB) deferUntilTap грузит сразу.
 export function loadDeferredMedia(host, aesgcmUrl, holdOff, senderJid){
+  const isVideo = kindOf(extOf(aesgcmUrl)) === 'video';
   deferUntilTap(host, {
-    holdOff,
-    cachedUrl: aesgcmUrl,
-    onTap: () => setHTML(host, loadingHtml(null, loadingPercentText(0))),
-    start: () => loadEncryptedMedia(host, aesgcmUrl, senderJid),
+    holdOff: isVideo || holdOff,
+    cachedUrl: isVideo ? null : aesgcmUrl,
+    onTap: () => {
+      if(isVideo){
+        releaseActiveVideo();
+        activeVideo = { host, url: aesgcmUrl, senderJid };
+      }
+      setHTML(host, loadingHtml(null, loadingPercentText(0)));
+    },
+    start: () => loadEncryptedMedia(host, aesgcmUrl, senderJid, isVideo),
   });
+  // Галочка «не загружать» выключена (или видео своё): заранее скачиваем на диск, без показа.
+  if(isVideo && (host.closest('.msg-row.out') || autoload[categoryOf('video', aesgcmUrl)]?.load())){
+    media.prefetch(aesgcmUrl, senderJid, () => host.isConnected);
+  }
 }

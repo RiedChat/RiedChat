@@ -28,8 +28,11 @@ export async function getMediaEntry(db, url, key){
   const store = db.transaction('mediaCache', 'readwrite').objectStore('mediaCache');
   const rec = await reqToPromise(store.get(url));
   if(!rec) return null;
-  rec.ts = Date.now();  // «прикоснулись» - двигаем в конец очереди на вытеснение
-  store.put(rec, url);
+  // «прикоснулись» - двигаем в конец очереди на вытеснение; не чаще раза в сутки (put переписывает весь файл).
+  if(Date.now() - rec.ts > 86400000){
+    rec.ts = Date.now();
+    store.put(rec, url);
+  }
   const plain = await bytes.aesGcmDecrypt(key, rec.iv, rec.data);
   return { blob: new Blob([plain], { type: rec.kind || '' }), kind: rec.kind };
 }
@@ -65,23 +68,22 @@ export async function evictMediaCache(db, shrinkTo = 1){
   const limit = Math.floor((await mediaCacheLimit()) * shrinkTo);
   const tx = db.transaction('mediaCache', 'readwrite');
   const store = tx.objectStore('mediaCache');
-  const req = store.openCursor();
   const entries = [];
   let total = 0;
-  req.onsuccess = (ev) => {
-    const cur = ev.target.result;
+  // Только ключи индекса [ts, size], по возрастанию ts: значения (файлы) не читаются.
+  const req = store.index('ts_size').openKeyCursor();
+  req.onsuccess = () => {
+    const cur = req.result;
     if(cur){
-      entries.push({key: cur.primaryKey, size: cur.value.size || 0, ts: cur.value.ts || 0});
-      total += cur.value.size || 0;
+      entries.push({key: cur.primaryKey, size: cur.key[1]});
+      total += cur.key[1];
       cur.continue();
-    } else if(total > limit){
-      entries.sort((a, b) => a.ts - b.ts);  // старые (давно не использованные) - первыми
-      let over = total - limit;
-      for(const e of entries){
-        if(over <= 0) break;
-        store.delete(e.key);
-        over -= e.size;
-      }
+      return;
+    }
+    for(const e of entries){
+      if(total <= limit) break;
+      store.delete(e.key);
+      total -= e.size;
     }
   };
   return txDone(tx);

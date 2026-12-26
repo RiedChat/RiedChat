@@ -1,7 +1,7 @@
 // ===================== crypto/omemo/session-builder.js =====================
 // Загрузка bundle устройства и установка Signal-сессии (X3DH). device-list - в device-list-discovery.js.
 import { NS_OMEMO_BUNDLES_PREFIX, NS_PUBSUB } from '../../core/constants.js';
-import { sendIqSafe } from '../../core/iq.js';
+import { sendIqAsync, iqErrorCondition } from '../../core/iq.js';
 import * as B from '../bytes.js';
 
 import { omemo } from './state.js';
@@ -13,8 +13,9 @@ Object.assign(omemo, {
     const iq = $iq({type:'get', to: bareJid})
       .c('pubsub', {xmlns: NS_PUBSUB})
       .c('items', {node});
-    const res = await sendIqSafe(iq, undefined, this.connection);
-    if(!res) throw new Error('no bundle');
+    let res;
+    try{ res = await sendIqAsync(iq, undefined, this.connection); }
+    catch(errStanza){ throw new Error(iqErrorCondition(errStanza), { cause: errStanza }); }
     const bundleEl = res.querySelector('bundle');
     if(!bundleEl) throw new Error('empty bundle');
     const spkEl = bundleEl.querySelector('spk');

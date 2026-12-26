@@ -1,7 +1,7 @@
 // ===================== net/vcard.js =====================
 // XMPP-протокол vCard (XEP-0153/vcard-temp): публикация своей vCard, запрос чужой, обновление кэша аватара,
 // рассылка профиля. Хранение - net/vcard-storage.js.
-import { NS_VCARD } from '../core/constants.js';
+import { NS_VCARD, VCARD_TIMEOUT_MS } from '../core/constants.js';
 import { debugLog, errMsg } from '../core/debug-log.js';
 import { dataUrlOf } from '../core/image-utils.js';
 import { sendIqSafe } from '../core/iq.js';
@@ -24,7 +24,13 @@ async function publishOwnVCard(photoB64, photoType){
   if(!state.connection?.connected) throw new Error(t('vcard.noConnection'));
   const iq = $iq({type: 'set', id: 'vcard-set-' + Date.now()}).c('vCard', {xmlns: NS_VCARD});
   if(photoB64) iq.c('PHOTO').c('TYPE').t(photoType || 'image/jpeg').up().c('BINVAL').t(photoB64);
-  if(!await sendIqSafe(iq)) throw new Error(t('vcard.updateRejected'));
+  // Пока уходит большая станза, ping стоит за ней в очереди (см. net/connection/resilience.js).
+  state.publishingVCard = true;
+  try{
+    if(!await sendIqSafe(iq, VCARD_TIMEOUT_MS)) throw new Error(t('vcard.updateRejected'));
+  }finally{
+    state.publishingVCard = false;
+  }
 }
 
 // ---------- ЗАПРОС ЧУЖОЙ vCard (её фото) ----------
@@ -32,7 +38,7 @@ async function fetchVCardAvatar(jid){
   if(!state.connection?.connected) return null;
   const iq = $iq({type: 'get', to: jid, id: 'vcard-get-' + Date.now()})
     .c('vCard', {xmlns: NS_VCARD});
-  const res = await sendIqSafe(iq);
+  const res = await sendIqSafe(iq, VCARD_TIMEOUT_MS);
   if(!res) return null;
   const photo = res.querySelector('PHOTO');
   const b64 = photo?.querySelector('BINVAL')?.textContent?.replace(/\s+/g, '');

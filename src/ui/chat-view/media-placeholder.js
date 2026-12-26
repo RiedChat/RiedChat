@@ -17,8 +17,8 @@ const ICON_PHOTO = icon('photo');
 // Атрибуты внешней ссылки (открытие в новой вкладке без доступа к window.opener). raw: внутри html`` не экранируется, в обычных шаблонных строках подставляется через toString.
 export const BLANK_LINK_ATTRS = raw('target="_blank" rel="noopener"');
 
-export const GLYPH_PLAY = '▶';
-export const GLYPH_LOADING = '⏳';
+export const ICON_PLAY = icon('play');
+export const ICON_LOADING = icon('hourglass');
 
 export const loadingPercentText = percent => t('media.loadingPercent', { percent });
 
@@ -31,15 +31,14 @@ const thumbStyleAttr = dataUrl => dataUrl
 
 // Плашка «нажмите, чтобы загрузить»: круглая кнопка поверх рамки (css/media-messages.css).
 // Везде <span>: вложенный <div> в .media-embed обрезал бы разметку по regex в message-body-html.js.
-// iconHtml - безопасная разметка иконки; svg=true для SVG (не глифа ▶) - влияет на класс кнопки. caption - безопасная подпись (html`` или '').
+// iconHtml - безопасная разметка иконки; svg=true для SVG (не кнопки play) - влияет на класс кнопки. caption - безопасная подпись (html`` или '').
 const tapLoadOverlay = ({ iconHtml, svg = true, caption = '' }) =>
   html`<span class="video-tap-load-overlay"><span class="${cx('video-tap-load-play', svg && 'video-tap-load-play-svg')}">${raw(iconHtml)}</span>${caption}</span>`;
 
-// Иконка плашки: стикер - фото, файл - скрепка, остальное - ▶. Возвращает {iconHtml, svg} для tapLoadBox.
+// Иконка плашки: стикер - фото, остальное - play. Возвращает {iconHtml, svg} для tapLoadBox.
 const tapIconFor = (kind, isSticker = false) =>
   isSticker ? { iconHtml: ICON_PHOTO, svg: true }
-    : kind === 'file' ? { iconHtml: icon('paper-clip'), svg: true }
-      : { iconHtml: GLYPH_PLAY, svg: false };
+    : { iconHtml: ICON_PLAY, svg: false };
 
 // Контейнер миниатюры в цитате с плашкой «нажмите, чтобы загрузить». attrs - mediaAttrs(...).
 export const quoteTapLoadThumb = (thumbClass, attrs) =>
@@ -56,16 +55,21 @@ export const photoTapBox = () => tapLoadBox({ iconHtml: ICON_PHOTO });
 // <a><img></a> со ссылкой на картинку; url экранируется html`` даже в атрибуте. Уже экранированный url (message-body-html.js:inlineUrlHtml) передавать как raw(url), иначе будет двойное экранирование.
 export const imageLinkHtml = url => html`<a href="${url}" ${BLANK_LINK_ATTRS}><img src="${url}"></a>`;
 
-// Строка «глиф текст» внутри рамки медиа (опционально с превью-фоном): спиннер загрузки и метка «нажмите» у голосовых.
-export const mediaLoadingSpan = (glyph, text, thumbDataUrl = null) =>
-  html`<span class="media-loading"${raw(thumbStyleAttr(thumbDataUrl))}>${glyph} ${text}</span>`;
+// Строка «иконка текст» внутри рамки медиа (опционально с превью-фоном): спиннер загрузки и метка «нажмите» у голосовых.
+export const mediaLoadingSpan = (iconHtml, text, thumbDataUrl = null) =>
+  html`<span class="media-loading"${raw(thumbStyleAttr(thumbDataUrl))}>${raw(iconHtml)} ${text}</span>`;
 
-// Спиннер «⏳ текст» (опционально с превью-фоном).
+// Спиннер «песочные часы + текст» (опционально с превью-фоном).
 export const loadingHtml = (thumbDataUrl = null, text = t('media.loading')) =>
-  mediaLoadingSpan(GLYPH_LOADING, text, thumbDataUrl);
+  mediaLoadingSpan(ICON_LOADING, text, thumbDataUrl);
 
 // Содержимое незагруженной рамки: плашка (holdOff) или спиннер. Общее для медиа-пузыря и инлайн-медиа. tag: 'span' для инлайна (внутри .media-embed нельзя <div>), 'div' для рамки пузыря; caption - подпись плашки (имя файла).
-export function deferredFrameHtml({ holdOff, kind, isNote = false, isSticker = false, thumbDataUrl = null, caption = '', tag = 'span' }){
+export function deferredFrameHtml({ holdOff, kind, isNote = false, isSticker = false, thumbDataUrl = null, fileName = '', tag = 'span' }){
   if(!holdOff) return loadingHtml(thumbDataUrl);
-  return tapLoadBox({ tag, isNote, ...tapIconFor(kind, isSticker), caption, thumbDataUrl });
+  if(kind === 'file') return fileRowHtml(fileName);
+  return tapLoadBox({ tag, isNote, ...tapIconFor(kind, isSticker), thumbDataUrl });
 }
+
+// Незагруженный файл: та же компактная строка, что и после загрузки (encrypted-media.js).
+const fileRowHtml = fileName =>
+  html`<span class="file-download-link">${raw(icon('paper-clip'))} <span class="file-download-name">${fileName}</span></span>`;

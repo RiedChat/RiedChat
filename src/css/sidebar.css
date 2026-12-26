@@ -6,7 +6,7 @@
 /* ---------- SIDEBAR ---------- */
 #sidebar{
   width:340px; min-width:340px; border-right:1.5px solid var(--ink);
-  display:flex; flex-direction:column; height:100%;
+  display:flex; flex-direction:column; height:100%; position:relative;
 }
 .sidebar-head{
   padding:18px 20px 14px; border-bottom:1px solid var(--ink);
@@ -26,9 +26,9 @@
   border-radius:var(--r-round);
 }
 .logout-btn{
-  font-family:'IBM Plex Mono',monospace; font-size:0.6562rem; text-transform:uppercase;
-  letter-spacing:.08em; color:var(--ink); background:none; cursor:pointer;
-  border:1px solid var(--ink); padding:6px 12px; border-radius:var(--r-round);
+  width:32px; height:32px; padding:0; flex-shrink:0; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--ink); background:none; border:1px solid var(--ink); border-radius:var(--r-round);
 }
 .search-wrap{ padding:12px 20px; border-bottom:1px solid var(--ink); }
 .search-wrap input{
@@ -37,7 +37,7 @@
   border-radius:var(--r-round);
 }
 .search-wrap input:focus{ border-color:var(--ink); }
-#roster{ flex:1; overflow-y:auto; padding:4px 8px; }
+#roster{ flex:1; overflow-y:auto; padding:4px 8px 84px; }
 .roster-item{
   display:flex; align-items:center; gap:12px; padding:11px 12px; cursor:pointer;
   border-radius:var(--r-md); position:relative;
@@ -49,13 +49,13 @@
 }
 .avatar img{ width:100%; height:100%; object-fit:cover; }
 .roster-meta{ flex:1; min-width:0; }
-.roster-name{ font-weight:600; font-size:0.9062rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px; }
-.roster-name svg.icon-svg{ width:13px; height:13px; flex-shrink:0; }
+.roster-name{ font-weight:600; font-size:0.9062rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.roster-name svg.icon-svg{ width:13px; height:13px; margin-right:6px; vertical-align:-2px; }
 .roster-sub{
   font-size:0.75rem; font-family:'IBM Plex Mono',monospace;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;
 }
-.presence-dot{ width:9px; height:9px; border-radius:50%; border:2px solid var(--paper); position:absolute; left:42px; top:32px; background:var(--paper); outline:1px solid var(--ink); }
+.presence-dot{ width:9px; height:9px; border-radius:50%; border:2px solid var(--paper); position:absolute; left:43px; top:calc(50% + 10px); background:var(--paper); outline:1px solid var(--ink); }
 .presence-dot.online{ background:var(--ink); }
 
 /* Счётчик непрочитанных справа от последней строки (S.messages[jid], read:false; ui/roster.js). */
@@ -67,8 +67,12 @@
 .roster-empty{ padding:40px 24px; font-size:0.8125rem; font-family:'IBM Plex Mono',monospace; line-height:1.6; }
 
 .add-contact{
-  margin:6px 12px 12px; border:1px solid var(--ink); border-radius:var(--r-md); padding:13px 16px; cursor:pointer;
-  font-family:'IBM Plex Mono',monospace; font-size:0.75rem; text-transform:uppercase;
-  letter-spacing:.08em; display:flex; align-items:center; gap:8px; color:var(--ink);
+  position:absolute; right:16px; bottom:calc(16px + env(safe-area-inset-bottom, 0px));
+  width:52px; height:52px; padding:0; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--ink); background:var(--paper); border:1px solid var(--ink); border-radius:50%;
 }
-.add-contact .plus{ font-size:1rem; font-weight:700; }
+
+/* Текстовый режим (features/text-mode.js): без аватарки собеседника; точка присутствия встаёт в строку перед именем. */
+html.text-mode :is(.roster-item > .avatar, #chat-avatar, #call-peer-avatar){ display:none; }
+html.text-mode .roster-item > .presence-dot{ position:static; order:-1; flex-shrink:0; }

@@ -2,6 +2,7 @@
 // Оркестратор загрузки файла и отправки в чат: очередь, проверка возможности шифрования, цепочка slot -> encrypt -> transport -> sendMessage.
 // Шаги - net/upload/slot.js, encrypt.js, transport.js.
 import { toast, contactName } from '../core/dom-utils.js';
+import { loadModules, runHook } from '../core/modules.js';
 import { state } from '../core/state.js';
 import { omemo } from '../crypto/omemo/state.js';
 import { t } from '../i18n/t.js';
@@ -18,14 +19,13 @@ import { sendMessage } from './messaging/outgoing/send.js';
 import { uploadEncrypt } from './upload/encrypt.js';
 import { requestSlot } from './upload/slot.js';
 import { putFile } from './upload/transport.js';
-import { captureVideoThumb } from './upload/video-thumb.js';
 
 
 // Очередь только для ЗАГРУЗОК (файл + голосовое почти одновременно в разные чаты не делят прогресс-бар в UI);
 // текстовые сообщения (net/messaging/outgoing.js) через неё не идут и ею не блокируются.
 let _uploadChain = Promise.resolve();
 
-// opts.stickerCacheId - локальный id стикера (features/stickers/storage/stickers.js). С ним включается
+// opts.stickerCacheId - локальный id стикера (modules/stickers/storage/stickers.js). С ним включается
 // кэш ссылок (_sendViaCachedLink): стикер не заливается повторно, переиспользуется полученная ссылка.
 export async function uploadAndSend(file, queueLabel, opts = {}){
   const targetJid = state.activeChat;
@@ -55,12 +55,12 @@ async function _runUpload(file, queueLabel, targetJid, opts, replyTo){
     return;
   }
 
-  // Превью-кадр видео (net/media/thumb-codec.js - как едет со ссылкой; net/upload/video-thumb.js,
-  // features/video-note/recording-stop.js - как добывается). Для кружка opts.thumbnailB64url уже готов
-  // (кадр с канваса записи, features/video-note/preview.js); для видео из галереи считаем здесь
+  // Превью-кадр видео (net/media/thumb-codec.js - как едет со ссылкой; modules/video/thumb.js,
+  // modules/video-note/recording-stop.js - как добывается). Для кружка opts.thumbnailB64url уже готов
+  // (кадр с канваса записи, modules/video-note/preview.js); для видео из галереи считаем здесь
   // ПАРАЛЛЕЛЬНО со слотом/шифрованием/аплоадом - декодирование кадра обычно быстрее загрузки.
   const kind = kindOfFile(file);
-  const thumbPromise = opts.thumbnailB64url || (kind === 'video' ? captureVideoThumb(file) : null);
+  const thumbPromise = opts.thumbnailB64url || (kind === 'video' ? loadModules().then(() => runHook('videoThumb', file)) : null);
 
   const cacheKey = opts.stickerCacheId && 'stickerLink:' + opts.stickerCacheId + ':e2e';
   if(cacheKey){
@@ -107,9 +107,8 @@ async function _runUpload(file, queueLabel, targetJid, opts, replyTo){
   // (ui/chat-view/message-body-html.js, bubble-renderers.js).
   const thumbB64url = await thumbPromise;
   if(thumbB64url) linkToSend = appendThumbToLink(linkToSend, thumbB64url);
-  if(kind === 'file'){
-    linkToSend += (linkToSend.includes('#') ? ';' : '#') + fileNameFragment(file.name);
-  }
+  // Имя кладём в ссылку для всех видов вложений: upload-сервер может переименовать файл в URL.
+  linkToSend += (linkToSend.includes('#') ? ';' : '#') + fileNameFragment(file.name);
   // Plaintext `file` у нас на руках - кладём в кэш медиа под той же ссылкой, что уйдёт в сообщение,
   // иначе chat-view/render-messages.js скачивал бы и расшифровывал только что загруженный файл.
   media.primeLocalBlob(linkToSend, file);

@@ -5,10 +5,15 @@ export function b64FromBuf(buf){
   // Принимает ArrayBuffer или typed array/DataView. ArrayBuffer.isView вместо instanceof:
   // буфер из другого realm (iframe, jsdom) не instanceof нашего ArrayBuffer.
   const arr = ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf);
-  return btoa(Array.from(arr, c => String.fromCharCode(c)).join(''));
+  let bin = '';
+  for(let i = 0; i < arr.length; i += 0x8000) bin += String.fromCharCode.apply(null, arr.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 export function bufFromB64(b64){
-  return Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
 }
 export function randomBytes(n){
   const arr = new Uint8Array(n);

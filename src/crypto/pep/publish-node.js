@@ -1,6 +1,6 @@
 // ===================== crypto/pep/publish-node.js =====================
 // Публикация/удаление PEP-узла (XEP-0060) с автоисправлением access_model:
-// publish-options → при precondition-not-met/conflict реконфигурация узла → повторный publish.
+// publish-options -> при precondition-not-met/conflict реконфигурация узла -> повторный publish.
 // Используется в omemo/device-list-publish.js и omemo/bundle.js.
 import { NS_PUBSUB } from '../../core/constants.js';
 import { debugLog } from '../../core/debug-log.js';

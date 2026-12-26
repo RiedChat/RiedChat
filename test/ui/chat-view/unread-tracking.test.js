@@ -11,14 +11,14 @@ vi.mock('../../../src/core/dom-utils.js', () => ({
 vi.mock('../../../src/net/history.js', () => ({
   history: { saveThread: vi.fn().mockResolvedValue(undefined), reportWriteError: vi.fn() },
 }));
-vi.mock('../../../src/net/messaging/displayed-marker.js', () => ({ sendDisplayedMarker: vi.fn() }));
+vi.mock('../../../src/core/modules.js', () => ({ runHookLoaded: vi.fn() }));
 vi.mock('../../../src/ui/roster.js', () => ({ patchRosterRow: vi.fn() }));
 vi.mock('../../../src/i18n/t.js', () => ({ t: (key) => key }));
 
 import { markChatRead } from '../../../src/ui/chat-view/unread-tracking.js';
 import { state } from '../../../src/core/state.js';
 import { history } from '../../../src/net/history.js';
-import { sendDisplayedMarker } from '../../../src/net/messaging/displayed-marker.js';
+import { runHookLoaded } from '../../../src/core/modules.js';
 import { patchRosterRow } from '../../../src/ui/roster.js';
 
 describe('markChatRead', () => {
@@ -30,7 +30,7 @@ describe('markChatRead', () => {
   it('нет треда для чата - ничего не делает', () => {
     markChatRead('alice@example.com');
     expect(history.saveThread).not.toHaveBeenCalled();
-    expect(sendDisplayedMarker).not.toHaveBeenCalled();
+    expect(runHookLoaded).not.toHaveBeenCalled();
   });
 
   it('пустой тред ([]) - ничего не делает', () => {
@@ -74,19 +74,19 @@ describe('markChatRead', () => {
       { id: 'm3', out: false, read: false, markable: false },
     ];
     markChatRead('alice@example.com');
-    expect(sendDisplayedMarker).toHaveBeenCalledWith('alice@example.com', 'm2');
+    expect(runHookLoaded).toHaveBeenCalledWith('sendDisplayed', 'alice@example.com', 'm2');
   });
 
   it('среди входящих нет markable - displayed-маркер не отправляется', () => {
     state.messages['alice@example.com'] = [{ id: 'm1', out: false, read: false, markable: false }];
     markChatRead('alice@example.com');
-    expect(sendDisplayedMarker).not.toHaveBeenCalled();
+    expect(runHookLoaded).not.toHaveBeenCalled();
   });
 
   it('изменений не было (всё уже read), но markable-сообщение есть - маркер всё равно НЕ шлётся повторно', () => {
     state.messages['alice@example.com'] = [{ id: 'm1', out: false, read: true, markable: true }];
     markChatRead('alice@example.com');
-    expect(sendDisplayedMarker).not.toHaveBeenCalled();
+    expect(runHookLoaded).not.toHaveBeenCalled();
   });
 
   it('markable-статус смотрит только на входящие - своё markable исходящее не выбирается как lastMarkableId', () => {
@@ -95,6 +95,6 @@ describe('markChatRead', () => {
       { id: 'out-1', out: true, markable: true },
     ];
     markChatRead('alice@example.com');
-    expect(sendDisplayedMarker).toHaveBeenCalledWith('alice@example.com', 'in-1');
+    expect(runHookLoaded).toHaveBeenCalledWith('sendDisplayed', 'alice@example.com', 'in-1');
   });
 });

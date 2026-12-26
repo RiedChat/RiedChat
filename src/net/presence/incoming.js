@@ -27,8 +27,7 @@ export function onPresence(stanza){
   // type бывает subscribe/subscribed/unsubscribe/unsubscribed/error - ни один не означает "в сети".
   if(type === 'subscribe'){
     // Подписку не подтверждаем автоматически - спрашиваем пользователя (queueSubscriptionApproval,
-    // subscribe-queue.js). Встречный 'subscribe' не шлём: он уже отправлен через addContact()
-    // или уйдёт при следующем fetchRoster().
+    // subscribe-queue.js); там же отправляется встречный 'subscribe'.
     queueSubscriptionApproval(bare);
     return true;  // не сигнал online/offline - статус не меняем
   }

@@ -1,27 +1,22 @@
 // ===================== ui/chat-view/render-messages.js =====================
-// Рендер списка сообщений чата (инлайн-медиа, цитаты, галочки). Разбор тела и HTML цитаты/инлайн-медиа - message-body-html.js, рендереры пузырей - bubble-renderers.js.
+// Рендер списка сообщений чата (инлайн-медиа, цитаты, галочки). План строк - window-rows.js, DOM строки - message-row.js, точечные патчи - message-patch.js.
 //
 // ПРОИЗВОДИТЕЛЬНОСТЬ (riedchat-perf-notes.md, п.1): раньше каждый renderMessages() пересобирал весь DOM истории вместе со смонтированными плеерами. Теперь два слоя:
 //   - list-diff.js    - keyed-diff узлов #messages: строка с известным data-key переиспользуется;
 //   - virtual-list.js - в DOM монтируется только окно по индексам сообщений (растёт по краям при скролле).
 // Служебные строки (дни/плашка непрочитанных/даунгрейд) строятся только для сообщений окна, поэтому DOM-операции и просчёт пропорциональны окну, а не истории.
-import { debugLog, errMsg } from '../../core/debug-log.js';
-import { $, isUnread, relativeDayLabel, isNearBottom, scrollToBottom } from '../../core/dom-utils.js';
-import { ICON_LOCK_CLOSED, ICON_LOCK_OPEN } from '../../core/icons.js';
-import { createLruMemo } from '../../core/lru-map.js';
+import { $, isUnread, isNearBottom, scrollToBottom } from '../../core/dom-utils.js';
+import { icon } from '../../core/icons.js';
 import { html, raw, setHTML } from '../../core/safe-html.js';
-import { state, messagesOf, activeMessages } from '../../core/state.js';
-import { getLocale, t } from '../../i18n/t.js';
+import { state, messagesOf } from '../../core/state.js';
+import { t } from '../../i18n/t.js';
 
-import { ticksHtml, renderBubble } from './bubble-renderers.js';
 import { reconcileKeyedChildren } from './list-diff.js';
-import { loadPlainImage } from './media-loader/defer-until-tap.js';
-import { loadDeferredMedia } from './media-loader/encrypted-media.js';
-import { loadQuoteThumbOrDefer } from './media-loader/quote-thumb.js';
-import { classifySingleMedia } from './message-body-html.js';
-import { watchUnreadDivider, stopUnreadTracking } from './unread-tracking.js';
-import { getWindow, resetWindow, openWindowAroundIndex, growDirection, expandWindow, windowForUpdate } from './virtual-list.js';
-
+import { findMessageRow } from './message-patch.js';
+import { buildRowNode, runMediaLoaders } from './message-row.js';
+import { watchUnreadDivider, stopUnreadTracking, markReadIfSeen, isAtLatest } from './unread-tracking.js';
+import { getWindow, resetWindow, shiftWindow, openWindowAroundIndex, growDirection, expandWindow, windowForUpdate, setAppendPinned } from './virtual-list.js';
+import { buildWindowRows } from './window-rows.js';
 
 // Колбэк после каждой синхронизации DOM (renderMessages, новые строки при скролле/appendMessage): message-select/ возвращает класс 'selected'. Регистрируется через onRenderMessages(), чтобы не было цикла render-messages.js <-> message-select/.
 let _afterRender = () => {};
@@ -33,122 +28,6 @@ function sortedByTime(list){
   // Сортировка на месте: data-idx - индекс в state.messages[chat], его читают findRow/patchMessage*/свайп; копия разводила бы индексы.
   if(list.some((m, i) => i && ts(list[i - 1]) > ts(m))) list.sort((x, y) => ts(x) - ts(y));
   return list;
-}
-
-// Чат 1:1: отправитель определяется направлением.
-const senderOf = m => m.out ? state.myBareJid : state.activeChat;
-
-// Номер календарного дня в локальном часовом поясе без выделения строки; подпись разделителя (relativeDayLabel) считается только при смене дня.
-function localDayKey(time){
-  const d = new Date(time);
-  return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
-}
-
-// ---------- СТРОКИ ОКНА ----------
-// Окно виртуализации - индексы сообщений. Для сообщений окна достраиваются служебные строки: разделитель дня / плашка непрочитанных / баннер даунгрейда. key уникален в чате и между чатами (префикс bareJid), чтобы diff не переиспользовал узел чужого чата с тем же idx (см. list-diff.js).
-function buildWindowRows(chatJid, list, win, firstUnreadIdx){
-  const rows = [];
-  // Ключ сообщения - по m.id, не по индексу: при удалении индексы сдвигаются, и с 'msg:<idx>' diff переиспользовал бы узлы со старым содержимым. Дубль/пустой id - откат на индекс (в пределах окна: reconcileKeyedChildren пропускает дубли ключей, и сообщение пропало бы).
-  const seenIds = new Set();
-  for(let i = win.top; i <= win.bottom; i++){
-    const m = list[i];
-    let idTok = m.id ? 'id:' + m.id : 'idx:' + i;
-    if(seenIds.has(idTok)) idTok += '#' + i;
-    seenIds.add(idTok);
-    // День сравниваем с предыдущим сообщением списка, а не окна: первая строка окна не получает ложный разделитель.
-    const dayKey = localDayKey(m.time);
-    if(i === 0 || localDayKey(list[i - 1].time) !== dayKey){
-      rows.push({ key: chatJid + '|day:' + dayKey, kind: 'day', time: m.time });
-    }
-    if(i === firstUnreadIdx){
-      rows.push({ key: chatJid + '|unread', kind: 'unread' });
-    }
-    // Даунгрейд-баннер (incoming.js: m.downgraded): сообщение без <encrypted> в обычно зашифрованном чате - признак возможной MITM-подмены, поэтому заметная плашка над сообщением (иконки 🔓 мало).
-    if(m.downgraded && !m.out){
-      rows.push({ key: chatJid + '|downgrade:' + idTok, kind: 'downgrade' });
-    }
-    rows.push({ key: chatJid + '|msg:' + idTok, kind: 'msg', m, mIdx: i });
-  }
-  return rows;
-}
-
-// ---------- ПОСТРОЕНИЕ УЗЛОВ ----------
-// Служебные строки (не сообщения): CSS-класс и текст.
-const SERVICE_ROWS = {
-  day:       { className: 'day-divider',      text: row => relativeDayLabel(new Date(row.time)) },
-  unread:    { className: 'unread-divider',   text: () => t('chatView.unreadDivider') },
-  downgrade: { className: 'downgrade-banner', text: () => '⚠️ ' + t('chatView.downgradeBanner') },
-};
-
-function buildRowNode(row, senderByKey){
-  const service = SERVICE_ROWS[row.kind];
-  if(service){
-    const div = document.createElement('div');
-    div.className = service.className;
-    div.textContent = service.text(row);
-    return div;
-  }
-  return buildMessageRowNode(row.m, row.mIdx, senderByKey, row.key);
-}
-
-// Замок шифрования рядом со временем; title экранируется через html``.
-const lockHtml = m => html`<span class="lock" title="${m.encrypted ? 'OMEMO' : t('message.notEncrypted')}">${raw(m.encrypted ? ICON_LOCK_CLOSED : ICON_LOCK_OPEN)}</span>`;
-
-// Один Intl.DateTimeFormat на локаль: toLocaleTimeString создавал бы форматтер на каждое сообщение.
-const timeFormat = createLruMemo(4);
-function formatMsgTime(time){
-  const d = new Date(time);
-  if(Number.isNaN(d.getTime())) return String(d); // как toLocaleTimeString: 'Invalid Date', без исключения
-  const locale = getLocale();
-  return timeFormat(locale, () => new Intl.DateTimeFormat(locale, {hour:'2-digit', minute:'2-digit'})).format(d);
-}
-
-// Содержимое пузыря (время/замок/галочки + renderBubble) для первичной отрисовки и точечного патча. Возвращает {html, senderJid}.
-function renderMessageContent(m){
-  const time = formatMsgTime(m.time);
-  return {
-    ...renderBubble(m, classifySingleMedia(m.body), { lock: lockHtml(m), time, ticks: ticksHtml(m) }),
-    // Чат 1:1: отправитель определяется направлением. Нужен для TOFU-доверия upload-хосту отправителя при скачивании чужих aesgcm://-вложений.
-    senderJid: senderOf(m),
-  };
-}
-
-// DOM одной строки сообщения (или строка с ошибкой, если сообщение повреждено). Отправитель (для догрузки медиа) кладётся в senderByKey: mountWindow запускает загрузчики только для созданных строк, не переиспользованных.
-function buildMessageRowNode(m, mIdx, senderByKey, key){
-  const row = document.createElement('div');
-  row.className = 'msg-row ' + (m.out ? 'out' : 'in');
-  // Индекс в state.messages[activeChat]: по нему свайп/выбор/патчи достают сообщение. Не путать с data-key (служебный, для diff).
-  row.dataset.idx = mIdx;
-  try{
-    const rendered = renderMessageContent(m);
-    setHTML(row, rendered.html);
-    senderByKey.set(key, rendered.senderJid);
-  }catch(e){
-    // Одно повреждённое сообщение (например, body не строка) не должно ронять сборку окна - пропускаем только его.
-    console.warn('не удалось отрисовать сообщение #' + mIdx + ' в чате ' + state.activeChat, e, m);
-    debugLog('[render] сообщение #' + mIdx + ' повреждено и пропущено: ' + errMsg(e));
-    setHTML(row, html`<div class="bubble">⚠️ ${t('message.corrupted')}</div>`);
-  }
-  return row;
-}
-
-// Загрузчики по data-media-type плейсхолдера (media-placeholder.js:mediaAttrs); получают сам элемент, url и holdOff.
-const MEDIA_LOADERS = {
-  'plain-image': (host, url) => loadPlainImage(host, url),
-  // Карточка «добавить пак стикеров» грузится отдельным чанком по требованию.
-  stickerpack: (host, url, holdOff, senderJid) =>
-    import('../../features/stickers/pack-card.js').then(mod => mod.loadStickerPackCard(host, url, senderJid)),
-  // Миниатюра медиа внутри цитаты - более лёгкая догрузка (media-loader/quote-thumb.js).
-  'quote-thumb': (host, url, holdOff, senderJid) => loadQuoteThumbOrDefer(host, url, senderJid, holdOff),
-  deferrable: (host, url, holdOff, senderJid) => loadDeferredMedia(host, url, holdOff, senderJid),
-};
-
-// Запускает загрузчики для всех плейсхолдеров внутри root (уже вставленного в DOM).
-function runMediaLoaders(root, senderJid){
-  for(const host of root.querySelectorAll('[data-media-type]')){
-    const { mediaType, mediaUrl, hold } = host.dataset;
-    (MEDIA_LOADERS[mediaType] || MEDIA_LOADERS.deferrable)(host, mediaUrl, hold === 'true', senderJid);
-  }
 }
 
 // ---------- ОКНО ВИРТУАЛИЗАЦИИ ----------
@@ -178,6 +57,8 @@ function mountWindow(el, chatJid, list, win, firstUnreadIdx){
     }
 
     if(!isNew) continue;
+
+    _resizeObserver?.observe(mounted.get(planRow.key));
 
     // Строка без записи в senderByKey (служебная или повреждённая) плейсхолдеров не содержит.
     if(senderByKey.has(planRow.key)) runMediaLoaders(mounted.get(planRow.key), senderByKey.get(planRow.key));
@@ -214,10 +95,60 @@ function growWindow(messagesEl, chatJid, list, dir){
   }
 }
 
+// Кнопка «Новые сообщения»: есть непрочитанные, а низ чата не виден.
+let _newBtn = null;
+function syncNewMessagesButton(){
+  const el = $('messages');
+  if(!el) return;
+  if(!_newBtn?.isConnected){
+    const holder = document.createElement('div');
+    holder.className = 'new-messages';
+    _newBtn = document.createElement('button');
+    _newBtn.type = 'button';
+    _newBtn.addEventListener('click', scrollToLatest);
+    holder.append(_newBtn);
+    el.after(holder);
+  }
+  const chatJid = state.activeChat;
+  setHTML(_newBtn, html`${raw(icon('arrow-down'))} ${t('chat.newMessages')}`);
+  _newBtn.hidden = !messagesOf(chatJid).some(isUnread) || isAtLatest(chatJid);
+}
+
+function scrollToLatest(){
+  const el = $('messages');
+  const chatJid = state.activeChat;
+  const list = messagesOf(chatJid);
+  if(!el || !list.length) return;
+  _stick = true;
+  const win = windowForUpdate(chatJid, list.length, true);
+  mountWindow(el, chatJid, list, win, list.findIndex(isUnread));
+  scrollToBottom(el);
+  _afterRender();
+  markReadIfSeen(chatJid);
+  syncNewMessagesButton();
+}
+
+// Держим список у низа, пока пользователь сам не ушёл вверх: высота растёт и после рендера (картинки, файлы, шрифты).
+let _stick = true;
+let _lastTop = 0;
+let _resizeObserver = null;
+
 function ensureScrollListener(el){
   if(_scrollEl === el) return;
   _scrollEl = el;
+  if(typeof ResizeObserver !== 'undefined'){
+    _resizeObserver = new ResizeObserver(() => { if(_stick) scrollToBottom(el); });
+    _resizeObserver.observe(el); // меняется и сам список: клавиатура, плашка ответа, поле ввода
+  }
+  document.addEventListener('visibilitychange', () => {
+    markReadIfSeen(state.activeChat);
+    syncNewMessagesButton();
+  });
   el.addEventListener('scroll', () => {
+    // Отлипаем только при движении вверх: рост контента scrollTop не уменьшает.
+    if(isNearBottom(el)) _stick = true;
+    else if(el.scrollTop < _lastTop) _stick = false;
+    _lastTop = el.scrollTop;
     // Прокрутка без изменения данных: growDirection (длина списка и три числа, без замеров) проверяет «у края ли», и если да - раздвигаем окно на GROW_STEP (сверх WINDOW_SIZE - с подрезкой противоположного края). Иначе ни одной DOM-операции. rAF схлопывает scroll-события до одного пересчёта на кадр.
     if(_scrollScheduled) return;
     _scrollScheduled = true;
@@ -229,16 +160,28 @@ function ensureScrollListener(el){
       const list = messagesOf(chatJid);
       if(!list.length) return;
       const dir = growDirection(chatJid, list.length, messagesEl);
-      if(!dir) return;
-
-      growWindow(messagesEl, chatJid, sortedByTime(list), dir);
-      _afterRender();
+      if(dir){
+        growWindow(messagesEl, chatJid, sortedByTime(list), dir);
+        _afterRender();
+      }
+      markReadIfSeen(chatJid);
+      syncNewMessagesButton();
     });
   }, {passive:true});
 }
 
 // ---------- MESSAGES ----------
-export function renderMessages(){
+// opening: чат только что открыли - тогда (и только тогда) прыгаем к первому непрочитанному.
+// Полная перерисовка открытого чата: reconcile по ключам сам не заменит строки, если изменилась только настройка отображения.
+export function rerenderMessages(){
+  const el = $('messages');
+  if(!el || !state.activeChat) return;
+  el.textContent = '';
+  resetWindow(state.activeChat);
+  renderMessages({opening: true});
+}
+
+export function renderMessages({opening = false} = {}){
   const el = $('messages');
   if(!el) return;
   const chatJid = state.activeChat;
@@ -250,6 +193,7 @@ export function renderMessages(){
     el.textContent = '';
     resetWindow(chatJid);
     _afterRender();
+    syncNewMessagesButton();
     return;
   }
 
@@ -262,27 +206,35 @@ export function renderMessages(){
   // Отслеживать больше нечего (чат прочитан в обход markChatRead/скролла мимо плашки) - глушим прошлую подписку.
   if(!hasUnread) stopUnreadTracking();
 
-  const pin = isFirstOpen || wasAtBottom;
-  const win = hasUnread
+  // opening: wasAtBottom здесь относится к прошлому чату, на него не смотрим.
+  const pin = opening || isFirstOpen || wasAtBottom;
+  const jump = hasUnread && (opening || isFirstOpen);
+  const win = jump
     ? openWindowAroundIndex(chatJid, list.length, firstUnreadIdx)
     : windowForUpdate(chatJid, list.length, pin);
 
   const { mounted } = mountWindow(el, chatJid, list, win, firstUnreadIdx);
 
+  _stick = pin && !jump;
+
   // Открываем чат на первом непрочитанном (как Telegram/WhatsApp), чтобы плашку не пролистали. Подписка IntersectionObserver уже сделана в mountWindow.
-  if(hasUnread) mounted.get(chatJid + '|unread')?.scrollIntoView({block:'center'});
+  if(jump) mounted.get(chatJid + '|unread')?.scrollIntoView({block:'center'});
   else if(pin) scrollToBottom(el);
   // Иначе окно открыто на прежнем месте, scrollTop не трогаем.
 
   _afterRender();
+  syncNewMessagesButton();
 }
 
-// ---------- ТОЧЕЧНЫЕ ПАТЧИ (без полной синхронизации окна) ----------
-// Два патча (галочка «прочитано», правка сообщения) правят одну строку по data-idx. Если строка вне окна виртуализации - ничего не делают: её отрисует следующий проход.
-
-// Смонтированная строка по data-idx; null, если её нет в DOM (вне окна). Общая точка для патчей, поиска по чату и перехода по цитате.
-export function findMessageRow(mIdx){
-  return $('messages')?.querySelector('.msg-row[data-idx="' + mIdx + '"]') || null;
+// Догруженная старая часть треда: дописывается в начало того же массива (на него ссылаются отложенные записи).
+export function prependMessages(chatJid, older){
+  if(!older.length) return;
+  const list = (state.messages[chatJid] ??= []);
+  const recent = list.splice(0);
+  for(const m of older) list.push(m);
+  for(const m of recent) list.push(m);
+  shiftWindow(chatJid, older.length);
+  if(state.activeChat === chatJid) renderMessages();
 }
 
 // Как findMessageRow, но если строка вне окна виртуализации - перемещает окно (WINDOW_SIZE строк) вокруг mIdx, монтирует его и мгновенно прокручивает к строке. Для перехода из поиска и по цитате; null - сообщения с таким индексом нет.
@@ -294,6 +246,7 @@ export function ensureMessageRow(mIdx){
   if(!el || !chatJid) return null;
   const list = sortedByTime(messagesOf(chatJid));
   if(!Number.isInteger(Number(mIdx)) || !list[mIdx]) return null;
+  _stick = false;
   const win = openWindowAroundIndex(chatJid, list.length, Number(mIdx));
   mountWindow(el, chatJid, list, win, list.findIndex(isUnread));
   const row = findMessageRow(mIdx);
@@ -302,48 +255,52 @@ export function ensureMessageRow(mIdx){
   return row;
 }
 
-// Строка и сообщение из state.messages[активный чат]; null, если нет строки или сообщения.
-function findRow(mIdx){
-  const row = findMessageRow(mIdx);
-  const m = activeMessages()[mIdx];
-  return row && m ? { row, m } : null;
-}
-
-// Обновляет только галочки (XEP-0333 <displayed/>) нашего исходящего по индексу в state.messages[активный чат].
-export function patchMessageTicks(mIdx){
-  const found = findRow(mIdx);
-  // Нет строки (вне окна) или .ticks (у входящих галочек нет) - не критично. Пустой ticksHtml убирает элемент.
-  const ticksEl = found?.row.querySelector('.ticks');
-  if(ticksEl) ticksEl.outerHTML = String(ticksHtml(found.m));
-}
-
-// Перерисовывает содержимое одной строки (правка, XEP-0308) без пересоздания строки и соседей.
-export function patchMessageBody(mIdx){
-  const found = findRow(mIdx);
-  if(!found) return; // строка не смонтирована (вне окна) - не критично
-  const { row, m } = found;
-  const rendered = renderMessageContent(m);
-  setHTML(row, rendered.html);
-  runMediaLoaders(row, rendered.senderJid);
-}
-
 // Дописывает сообщения в конец. newIdx - индекс сообщения, из-за которого вызвали (state.messages[активный чат]); нужен только как защита от вызова до push, окно пересчитывается по всему списку.
 // mountWindow строит план по актуальному state.messages, а keyed-diff (list-diff.js) сам находит и дорисовывает недостающий хвост, поэтому откат на renderMessages() не нужен ни при каком newIdx (раньше параллельные OMEMO-расшифровки с push не по порядку вызывали лишний полный рендер).
+// Пачка входящих (офлайн-сообщения) отрисовывается одним проходом на кадр.
+let _pendingAppend = null; // {chatJid, pin}
+
 export function appendMessage(newIdx){
   const el = $('messages');
   if(!el) return;
   const chatJid = state.activeChat;
-  const list = messagesOf(chatJid);
-  if(!list.length || !list[newIdx]) return; // нечего дорисовывать - защита от вызова до push
-  sortedByTime(list); // читаем state.messages заново - видим и newIdx, и более поздние
+  const msg = messagesOf(chatJid)[newIdx];
+  if(!msg) return; // нечего дорисовывать - защита от вызова до push
 
-  const wasAtBottom = isNearBottom(el);
-  const win = windowForUpdate(chatJid, list.length, wasAtBottom);
+  // Своё отправленное с этого устройства всегда показываем; иначе прокручиваем, только если были внизу.
+  const own = !!(msg.out && !msg.synced && !msg.call);
+  if(_pendingAppend?.chatJid === chatJid){
+    if(own){ _pendingAppend.pin = true; setAppendPinned(chatJid); }
+    return;
+  }
+  _pendingAppend = { chatJid, pin: own || isNearBottom(el) };
+  setAppendPinned(_pendingAppend.pin ? chatJid : null);
+  requestAnimationFrame(flushAppend);
+}
 
-  mountWindow(el, chatJid, list, win, list.findIndex(isUnread));
+function flushAppend(){
+  const pending = _pendingAppend;
+  _pendingAppend = null;
+  setAppendPinned(null);
+  const el = $('messages');
+  if(!pending || !el || state.activeChat !== pending.chatJid) return;
+  const { chatJid, pin } = pending;
+  const list = sortedByTime(messagesOf(chatJid));
+  if(!list.length) return;
+  const win = windowForUpdate(chatJid, list.length, pin);
 
-  // Был внизу - новое сообщение должно попасть в поле зрения (как в Telegram). Не был - контент выше не менялся, scrollTop не трогаем.
-  if(wasAtBottom) scrollToBottom(el);
+  // Не внизу, но близко к концу окна: событий scroll может не быть, поэтому дорисовываем хвост сразу.
+  const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+  if(!pin && win.bottom < list.length - 1 && distanceToBottom < 600){
+    growWindow(el, chatJid, list, 'down');
+  }else{
+    mountWindow(el, chatJid, list, win, list.findIndex(isUnread));
+  }
+
+  _stick = pin;
+  if(pin) scrollToBottom(el);
 
   _afterRender();
+  markReadIfSeen(chatJid);
+  syncNewMessagesButton();
 }

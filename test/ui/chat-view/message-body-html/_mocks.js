@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
 vi.mock('../../../../src/net/media.js', () => ({ media: { getCached: vi.fn(() => undefined) } }));
-vi.mock('../../../../src/features/message-swipe/shared.js', () => ({ mediaLabel: vi.fn((kind) => '[' + kind + ']') }));
+vi.mock('../../../../src/ui/media-labels.js', () => ({ mediaLabel: vi.fn((kind) => '[' + kind + ']'), labelHtml: (text) => text, stripLegacyPrefix: (text) => text }));
 vi.mock('../../../../src/features/autoload-settings.js', async () => {
   const { isTrustedContact } = await import('../../../../src/net/trusted-contacts.js');
   const { state } = await import('../../../../src/core/state.js');

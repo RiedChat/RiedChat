@@ -7,7 +7,7 @@ export const MIME_BY_EXT = {
   jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', gif:'image/gif', webp:'image/webp',
   mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime', ogv:'video/ogg',
   mp3:'audio/mpeg', oga:'audio/ogg', ogg:'audio/ogg', wav:'audio/wav', m4a:'audio/mp4', opus:'audio/ogg',
-  weba:'audio/webm'
+  weba:'audio/webm', flac:'audio/flac', aac:'audio/aac'
 };
 
 const kindOfMime = (mime) =>
@@ -66,23 +66,23 @@ export const kindOf = (ext) => kindOfMime(MIME_BY_EXT[ext]) || 'file';
 // Вид вложения по File/Blob: MIME, затем расширение. Возвращает 'image' | 'video' | 'audio' | 'file'.
 export const kindOfFile = (file) => kindOfMime(file.type) || kindOf(extOf(file.name || ''));
 
-// Кружки (features/video-note.js) уходят как обычное video/webm; маркер "рисовать круглым" -
+// Кружки (modules/video-note/video-note.js) уходят как обычное video/webm; маркер "рисовать круглым" -
 // префикс "videonote-" в имени файла (сохраняется в URL сервером, XEP-0363).
 const nameMatches = (re) => (url) => re.test(baseName(url));
 export const isVideoNote = nameMatches(/^videonote-/i);
 
-// Стикеры (features/stickers/*) - обычное image-вложение, маркер - префикс в имени файла
-// (features/stickers/panel-state.js:sendStickerById).
+// Стикеры (modules/stickers/*) - обычное image-вложение, маркер - префикс в имени файла
+// (modules/stickers/panel-state.js:sendStickerById).
 export const isSticker = nameMatches(/^sticker-/i);
 
-// Пак стикеров (features/stickers/share.js:buildStickerPackFile) - JSON со всеми стикерами.
+// Пак стикеров (modules/stickers/share.js:buildStickerPackFile) - JSON со всеми стикерами.
 // Маркер - имя файла "stickers.json" целиком (содержимое от имени пака не зависит).
-// По нему features/stickers/pack-card.js показывает карточку "Добавить пак".
+// По нему modules/stickers/pack-card.js показывает карточку "Добавить пак".
 export const isStickerPack = nameMatches(/^stickers\.json$/i);
 
 // "Особый" вид вложения: кружок и стикер отличаются только префиксом имени (isVideoNote/isSticker).
-// Возвращает 'videonote' | 'sticker' | kind. Используется в features/message-search,
-// features/message-swipe/shared.js:mediaLabel, features/autoload-settings.js:shouldHoldOff.
+// Возвращает 'videonote' | 'sticker' | kind. Используется в modules/message-search/message-search,
+// ui/media-labels.js:mediaLabel, features/autoload-settings.js:shouldHoldOff.
 export function categoryOf(kind, url){
   if(kind === 'video' && isVideoNote(url)) return 'videonote';
   if(kind === 'image' && isSticker(url)) return 'sticker';

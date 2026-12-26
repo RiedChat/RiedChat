@@ -11,14 +11,15 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 function isAllowedWsUrl(wsUrl){
   try{
     const { protocol, hostname } = new URL(wsUrl);
-    return protocol === 'wss:' || (protocol === 'ws:' && LOCAL_HOSTS.includes(hostname));
+    return protocol === 'https:' || protocol === 'wss:' || (protocol === 'ws:' && LOCAL_HOSTS.includes(hostname));
   }catch{ return false; }
 }
 
-// Домен берётся из JID (user@domain[/resource]), порт и путь фиксированы: wss://domain:5281/xmpp-websocket.
+// Домен берётся из JID (user@domain[/resource]), порт и путь фиксированы: https://domain:5281/http-bind (BOSH).
+// Не WebSocket: Chrome/WebView дробит большие сообщения на фрагменты, а Prosody их отклоняет (код 1003).
 function wsUrlFromJid(jid){
   const domain = jid.split('/')[0].split('@')[1];
-  return domain ? 'wss://' + domain + ':5281/xmpp-websocket' : '';
+  return domain ? 'https://' + domain + ':5281/http-bind' : '';
 }
 
 function doConnect(){

@@ -8,6 +8,11 @@ import * as B from '../bytes.js';
 import { omemo } from './state.js';
 
 Object.assign(omemo, {
+  _decryptFailure(stanza, textKey){
+    this.failedStanzas.add(stanza);
+    return t(textKey);
+  },
+
   // ---------- расшифровка входящего сообщения ----------
   async decryptStanza(stanza, retried = false){
     // Сбрасываем флаг прошлой попытки, чтобы incoming.js не показал toast по устаревшему провалу (см. lastDecryptFailReason).
@@ -18,7 +23,7 @@ Object.assign(omemo, {
       debugLog('входящий <encrypted> с неизвестным namespace: "' + encEl.namespaceURI + '" - игнорирую.');
       return null;
     }
-    if(!this.ready) return t('omemo.notReady');
+    if(!this.ready) return this._decryptFailure(stanza, 'omemo.notReady');
 
     const header = encEl.querySelector('header');
     const sid = parseInt(header.getAttribute('sid'), 10);
@@ -66,10 +71,10 @@ Object.assign(omemo, {
         }
         this.lastDecryptFailReason = 'pending-device';
         this.lastDecryptFailBareJid = fromBare;
-        return t('omemo.pendingDeviceMessage');
+        return this._decryptFailure(stanza, 'omemo.pendingDeviceMessage');
       }
       this.lastDecryptFailReason = null;
-      return t('omemo.sessionBroken');
+      return this._decryptFailure(stanza, 'omemo.sessionBroken');
     }
     if(isPreKey){
       // isPreKey=true: устройство запросилось заново (identity-store.js:setPendingReverify) -
@@ -100,7 +105,7 @@ Object.assign(omemo, {
       const macCheck = macFull.slice(0, 16);
       if(!B.timingSafeEqual(macCheck, macTrunc)){
         debugLog('OMEMO v2: HMAC-SHA-256 payload не совпал - сообщение повреждено или подделано, отбрасываю.');
-        return t('omemo.integrityFailed');
+        return this._decryptFailure(stanza, 'omemo.integrityFailed');
       }
 
       const envelopeBytes = await B.aesCbc('decrypt', encKey, cbcIv, ciphertext);
@@ -108,7 +113,7 @@ Object.assign(omemo, {
     }catch(e){
       console.warn('OMEMO: ошибка расшифровки v2 payload (HKDF/AES-CBC/HMAC/SCE)', e);
       debugLog('v2 payload decrypt FAIL: ' + errMsg(e));
-      return t('omemo.decryptFailed');
+      return this._decryptFailure(stanza, 'omemo.decryptFailed');
     }
   },
 });

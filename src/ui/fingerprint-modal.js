@@ -2,7 +2,8 @@
 // Модалка OMEMO-отпечатков (свой + собеседника) с отметкой «проверен»: активные и осиротевшие устройства, блок «новое устройство ждёт места».
 // Нативный <dialog>: Escape, Tab-цикл и возврат фокуса делает браузер; закрытие по крестику и фону - wireModalDismiss (features/chat-controls.js).
 import { $ } from '../core/dom-utils.js';
-import { cx, html, setHTML } from '../core/safe-html.js';
+import { ICON_CHECK } from '../core/icons.js';
+import { cx, html, setHTML, raw } from '../core/safe-html.js';
 import { state } from '../core/state.js';
 import { omemo } from '../crypto/omemo/state.js';
 import { t } from '../i18n/t.js';
@@ -16,7 +17,7 @@ const fingerprintIdHtml = (deviceId, fingerprint) =>
 // withTrust: true - активные: тумблер «проверен» + ручное «забыть» (нужно, если у контакта не было logout, retractSelf() не вызывался и device-id навсегда остался в device-list);
 // false - только удаление (осиротевшие/устаревшие, crypto/omemo/trust.js:orphanedFingerprints).
 function fingerprintRowHtml(f, { withTrust }){
-  const trustBtn = html`<button class="${cx('fingerprint-trust', f.verified && 'trusted')}" data-action="verify" data-addr="${f.addr}">${f.verified ? '✓ ' + t('fingerprintModal.verified') : t('fingerprintModal.markVerified')}</button>`;
+  const trustBtn = html`<button class="${cx('fingerprint-trust', f.verified && 'trusted')}" data-action="verify" data-addr="${f.addr}">${f.verified ? html`${raw(ICON_CHECK)} ${t('fingerprintModal.verified')}` : t('fingerprintModal.markVerified')}</button>`;
   const forgetBtn = html`<button class="fingerprint-forget" data-action="forget" data-addr="${f.addr}">${t('fingerprintModal.forget')}</button>`;
   return html`<div class="fingerprint-row">
     ${fingerprintIdHtml(f.deviceId, f.fingerprint || t('fingerprintModal.noSession'))}

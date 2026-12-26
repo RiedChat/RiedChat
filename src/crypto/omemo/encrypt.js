@@ -16,22 +16,11 @@ Object.assign(omemo, {
     const recipientDevices = await this.getDeviceList(toBareJid);
     if(!recipientDevices.length) return null;
 
-    // Уведомляем о новых устройствах собеседника (PEP-пуш или _learnIncomingDevice), на которые сейчас зашифруем.
-    // Первое сообщение контакту (hadKnownDevicesBefore === false) не считается - обычный TOFU.
-    const hadKnownDevicesBefore = await this.store.hasAnyKnownDevice(toBareJid);
-    for(const id of recipientDevices){
-      const known = await this.store.isKnownDevice(toBareJid, id);
-      if(!known){
-        await this.store.markDeviceKnown(toBareJid, id);
-        if(hadKnownDevicesBefore){
-          await this.store.flagNewDevice(toBareJid, id);
-          debugLog('OMEMO: у ' + toBareJid + ' появилось новое устройство id=' + id + ' - залогировано для уведомления пользователя');
-        }
-      }
-    }
+    // Дожидаемся учёта новых устройств собеседника (запускается из _setDeviceList) до отправки.
+    await this._noticeDevices(toBareJid, recipientDevices);
 
-    // Синхронизацию на свои устройства делаем всегда (свой bundle опубликован под omemo:2).
-    const ownDevices = (await this.getDeviceList(this.myBareJid)).filter(id => id !== this.deviceId);
+    // Свой список перечитываем на каждую отправку: потерянный PEP-пуш иначе отключал синхронизацию до перезагрузки.
+    const ownDevices = (await this.getDeviceList(this.myBareJid, true)).filter(id => id !== this.deviceId);
 
     // XEP-0384 omemo:2 (§4.4 Message Encryption):
     // 1) текст оборачивается в SCE-конверт (XEP-0420);
@@ -106,6 +95,11 @@ Object.assign(omemo, {
       debugLog('learnedDevices: ' + bareJid + ' - новый реальный device id=' + id);
     }
     const cached = this.deviceListCache[bareJid];
-    this._setDeviceList(bareJid, cached ? cached.ids : []);
+    // Без кэша не создаём его из одних learned-id: остальные устройства тогда не запрашивались бы никогда.
+    if(cached) this._setDeviceList(bareJid, cached.ids);
+    else {
+      this.chatSupport[bareJid] = true;
+      this.getDeviceList(bareJid).catch(e => debugLog('devicelist(v2) ' + bareJid + ' FAIL: ' + e.message));
+    }
   },
 });

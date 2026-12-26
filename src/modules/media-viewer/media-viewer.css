@@ -1,0 +1,45 @@
+/* ---------- ПОЛНОЭКРАННЫЙ ПРОСМОТР ФОТО/ВИДЕО ---------- */
+.media-viewer-overlay{ background:var(--paper); z-index:80; overflow:hidden; touch-action:none; }
+.media-viewer-content img,
+.media-viewer-content video{ touch-action:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none; -webkit-touch-callout:none; }
+.media-viewer-content{
+  max-width:94vw; max-height:94vh; display:flex; align-items:center; justify-content:center;
+}
+.media-viewer-content img,
+.media-viewer-content video{
+  max-width:94vw; max-height:94vh; width:auto; height:auto; object-fit:contain;
+  border-radius:var(--r-sm);
+}
+/* Аватарка маленькая по пикселям - растягиваем на весь экран. */
+.media-viewer-content.avatar-viewer img{ width:min(94vw,94vh); height:min(94vw,94vh); }
+#chat-avatar:has(img){ cursor:pointer; }
+/* Кружок открывается в просмотрщике круглым: video-note-viewer ставится на .media-viewer-content (media-viewer.js). Квадрат 94vw/94vh, cover + border-radius:50%. */
+.media-viewer-content.video-note-viewer video{
+  width:min(94vw,94vh); height:min(94vw,94vh); max-width:min(94vw,94vh); max-height:min(94vw,94vh);
+  object-fit:cover; border-radius:50%;
+}
+.media-viewer-close{
+  position:absolute; top:18px; right:18px; z-index:2; width:40px; height:40px;
+  border:1.5px solid var(--ink); background:var(--paper); color:var(--ink);
+  border-radius:var(--r-round); line-height:1; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.media-viewer-close svg.icon-svg{ width:20px; height:20px; }
+
+/* Кнопка-разворот поверх инлайн-видео (открывает .media-viewer-overlay); отдельный элемент со stopPropagation, controls не мешает. */
+.media-expand-btn{
+  position:absolute; top:8px; right:8px; z-index:3; width:30px; height:30px;
+  border:1.5px solid var(--ink); border-radius:var(--r-round); background:var(--paper); color:var(--ink);
+  font-size:0.9375rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.media-expand-btn svg.icon-svg{ width:16px; height:16px; }
+@media (hover: hover) and (pointer: fine){ .media-expand-btn:hover{ background:var(--ink); color:var(--paper); } }
+
+@media (hover: hover) and (pointer: fine){
+  .media-viewer-close:hover{ background:var(--ink); color:var(--paper); }
+}
+
+/* Диагональная посадка кнопки как у media-only-кружка (media-messages.css); иначе сработает top/right:8px выше и кнопка окажется внутри круга. */
+.bubble .video-note-box .media-expand-btn{
+  top:0; right:0; transform:translate(35%,-35%);
+}

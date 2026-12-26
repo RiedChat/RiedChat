@@ -13,7 +13,7 @@ XEP-0012, 0059, 0060, 0066, 0115, 0153, 0163, 0172, 0198, 0199, 0203, 0215,
 ## TURN for calls (XEP-0215)
 
 The client requests TURN/STUN from its own XMPP server via XEP-0215
-(`net/turn/extdisco.js`). The easiest way to get this on **Prosody** is the
+(`modules/calls/extdisco.js`). The easiest way to get this on **Prosody** is the
 `mod_turn_external` module:
 
 ```lua

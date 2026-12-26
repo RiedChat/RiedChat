@@ -11,7 +11,7 @@
 // Vite бандлит его с импортами (mime.js, fetch-decrypt.js, media-cache-shared.js) в отдельный чанк.
 import { reqToPromise } from '../../core/idb.js';
 import { DB_VERSION, upgradeSchema } from '../history/schema.js';
-import { getMediaEntry, putMediaEntry, evictMediaCache } from '../media-cache-shared.js';
+import { getMediaEntry, hasMediaEntry, putMediaEntry, evictMediaCache } from '../media-cache-shared.js';
 
 import { fetchAndDecrypt } from './fetch-decrypt.js';
 
@@ -19,18 +19,19 @@ import { fetchAndDecrypt } from './fetch-decrypt.js';
 let dbPromise = null;
 let openedDbName = null;
 // CryptoKey медиа-кэша, полученный от главного потока (net/media/worker-client.js:sendCacheKeyToWorker):
-// воркер не может запросить passphrase/биометрию. До его получения 'decrypt'/'store' ставятся в очередь.
+// воркер не может запросить passphrase/биометрию. Без ключа работаем без постоянного кэша.
 let cacheKey = null;
-let cacheKeyResolve;
-const cacheKeyReady = new Promise(resolve => { cacheKeyResolve = resolve; });
-
 function openDb(dbName){
   if(dbPromise && openedDbName === dbName) return dbPromise;
   openedDbName = dbName;
   // onblocked не страшен: воркер дождётся своей копии базы, главный поток не затрагивается.
   const req = indexedDB.open(dbName, DB_VERSION);
-  req.onupgradeneeded = () => upgradeSchema(req.result);
-  dbPromise = reqToPromise(req);
+  req.onupgradeneeded = (ev) => upgradeSchema(req.result, ev.oldVersion);
+  dbPromise = reqToPromise(req).then(db => {
+    // Отпускаем базу при удалении (logout) или апгрейде, иначе они блокируются.
+    db.onversionchange = () => { db.close(); dbPromise = null; };
+    return db;
+  });
   return dbPromise;
 }
 
@@ -40,15 +41,14 @@ self.onmessage = async (ev) => {
 
   if(type === 'set-cache-key'){
     cacheKey = msg.key;
-    cacheKeyResolve(cacheKey);
     return;
   }
 
   try{
     if(type === 'decrypt'){
-      const db = await openDb(dbName);
-      const key = cacheKey || await cacheKeyReady;
-      const cached = await getMediaEntry(db, msg.url, key);
+      const key = cacheKey;
+      const db = key ? await openDb(dbName) : null;
+      const cached = db && await getMediaEntry(db, msg.url, key);
       if(cached?.blob){
         self.postMessage({ type:'result', reqId, ok:true, blob: cached.blob, kind: cached.kind, fromCache: true });
         return;
@@ -58,6 +58,7 @@ self.onmessage = async (ev) => {
       }, msg.allowedHosts, msg.senderDomain);
       self.postMessage({ type:'result', reqId, ok:true, blob, kind, fromCache: false });
       // Запись в кэш и чистка - ПОСЛЕ ответа: не задерживает показ файла.
+      if(!db) return;
       try{
         await putMediaEntry(db, msg.url, blob, kind, key);
         await evictMediaCache(db);
@@ -67,13 +68,29 @@ self.onmessage = async (ev) => {
       return;
     }
 
+    // Заранее скачать в постоянный кэш. Файл наружу не отдаётся; ответ - после записи на диск.
+    if(type === 'prefetch'){
+      const key = cacheKey;
+      const db = key ? await openDb(dbName) : null;
+      if(db && !await hasMediaEntry(db, msg.url)){
+        const { blob, kind } = await fetchAndDecrypt(msg.url, (pct) => {
+          self.postMessage({ type:'progress', reqId, pct });
+        }, msg.allowedHosts, msg.senderDomain);
+        await putMediaEntry(db, msg.url, blob, kind, key);
+        await evictMediaCache(db);
+      }
+      self.postMessage({ type:'result', reqId, ok:true });
+      return;
+    }
+
     if(type === 'store'){
       // Для своих отправленных файлов (primeLocalBlob в media.js): главный поток уже показал их
       // локально, здесь только фоновое сохранение в кэш.
-      const db = await openDb(dbName);
-      const key = cacheKey || await cacheKeyReady;
-      await putMediaEntry(db, msg.url, msg.blob, msg.kind, key);
-      await evictMediaCache(db);
+      if(cacheKey){
+        const db = await openDb(dbName);
+        await putMediaEntry(db, msg.url, msg.blob, msg.kind, cacheKey);
+        await evictMediaCache(db);
+      }
       self.postMessage({ type:'stored', reqId, ok:true });
     }
   }catch(e){

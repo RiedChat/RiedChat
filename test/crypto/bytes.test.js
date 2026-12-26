@@ -42,7 +42,7 @@ describe('bytes.concat', () => {
 
 describe('bytes.utf8ToBuf/bufToUtf8', () => {
   it('round trip сохраняет не-ASCII текст (кириллица, эмодзи)', () => {
-    const text = 'привет 👋 мир';
+    const text = 'привет \u{1F44B} мир';
     expect(B.bufToUtf8(B.utf8ToBuf(text))).toBe(text);
   });
 });

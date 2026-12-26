@@ -17,17 +17,63 @@ import { request } from './media/worker-client.js';
 // Кэш в памяти вкладки: не расшифровывать ссылку повторно при каждом рендере.
 const cache = new Map();  // aesgcmUrl -> {status:'loading'|'done'|'error', blobUrl, kind, promise, progressListeners}
 
+// Предзагрузка на диск: строго по одному файлу, последние отрисованные - первыми.
+const queue = [];            // {url, senderJid, isWanted}
+const prefetching = new Map(); // url -> {promise, listeners}
+let queueRunning = false;
+
+function workerArgs(url, senderJid){
+  let senderDomain = null;
+  try{ senderDomain = senderJid ? Strophe.getDomainFromJid(senderJid) : null; }catch{}
+  return { url, dbName: history.dbName, allowedHosts: state.trustedUploadHosts.slice(), senderDomain };
+}
+
+async function runQueue(){
+  if(queueRunning) return;
+  queueRunning = true;
+  while(queue.length){
+    const { url, senderJid, isWanted } = queue.pop();
+    // Уже открыто пользователем или сообщение ушло из окна - не качаем.
+    if(cache.has(url) || !isWanted() || !history.dbName) continue;
+    const task = { listeners: [] };
+    prefetching.set(url, task);
+    task.promise = attempt('media', 'не удалось заранее скачать файл', () =>
+      request({ type:'prefetch', ...workerArgs(url, senderJid) },
+        (pct) => task.listeners.forEach(fn => { try{ fn(pct); }catch{} })));
+    await task.promise;
+    prefetching.delete(url);
+  }
+  queueRunning = false;
+}
+
 export const media = {
+  prefetch(url, senderJid, isWanted = () => true){
+    queue.push({ url, senderJid, isWanted });
+    // Запуск после текущей отрисовки: очередь начнётся с последнего (нижнего) видео.
+    queueMicrotask(runQueue);
+  },
+
   getCached(url){ return cache.get(url); },
 
+  // Освобождает расшифрованный файл в памяти (постоянный кэш на диске не трогает).
+  release(url){
+    const entry = cache.get(url);
+    if(!entry) return;
+    cache.delete(url);
+    entry.released = true;
+    if(entry.blobUrl) URL.revokeObjectURL(entry.blobUrl);
+  },
+
   // Вызывается сразу после отправки своего файла (upload.js), пока есть оригинальный File:
-  // не качаем и не расшифровываем его заново при рендере, нет "⏳ загрузка медиа…".
+  // не качаем и не расшифровываем его заново при рендере, нет "загрузка медиа…".
   primeLocalBlob(url, file){
     if(!url || !file) return;
     try{
       const kind = kindOfFile(file);
-      const blobUrl = URL.createObjectURL(file);
-      cache.set(url, { status:'done', blobUrl, kind, progressListeners: [] });
+      // Видео в памяти не держим: при нажатии оно читается из постоянного кэша.
+      if(kind !== 'video'){
+        cache.set(url, { status:'done', blobUrl: URL.createObjectURL(file), kind, progressListeners: [] });
+      }
 
       // Фоновая запись в кэш через воркер - размер не важен.
       if(history.dbName){
@@ -53,6 +99,12 @@ export const media = {
     cache.set(aesgcmUrl, entry);
     const promise = (async () => {
       try{
+        // Этот файл сейчас скачивается заранее - дожидаемся, чтобы не качать дважды.
+        const task = prefetching.get(aesgcmUrl);
+        if(task){
+          task.listeners.push(...entry.progressListeners);
+          await task.promise;
+        }
         const dbName = history.dbName;
         // Воркер не видит мутаций state (uploadComponentJid/trustedUploadHosts) - allowlist передаём
         // с каждым запросом.
@@ -68,6 +120,8 @@ export const media = {
         );
         if(!msg.ok) throw new Error(msg.error || 'не удалось расшифровать медиа');
 
+        // Освободили, пока расшифровывалось: blob-URL не создаём.
+        if(entry.released) return entry;
         entry.status = 'done';
         entry.blobUrl = URL.createObjectURL(msg.blob);
         entry.kind = msg.kind;
@@ -76,6 +130,7 @@ export const media = {
         console.error('aesgcm: ошибка расшифровки медиа', aesgcmUrl, e);
         entry.status = 'error';
         entry.error = e;
+        if(cache.get(aesgcmUrl) === entry) cache.delete(aesgcmUrl);  // ошибку не кэшируем - следующий вызов повторит загрузку
         return entry;
       }
     })();

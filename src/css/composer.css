@@ -32,11 +32,14 @@
 }
 .composer-bar:focus-within{ background:var(--paper); }
 #composer textarea{
-  flex:1; border:none; padding:10px 6px; font-size:var(--chat-font-size, 0.9375rem); font-family:'Inter',sans-serif;
+  flex:1; border:none; padding:10px 6px; font-size:0.9375rem; font-family:'Inter',sans-serif;
   resize:none; outline:none; max-height:140px; min-height:32px; line-height:1.4;
   background:transparent; color:var(--ink);
   /* Прячем скроллбар (WebView рисует трек даже без переполнения); скролл работает. */
   scrollbar-width:none; -ms-overflow-style:none;
+  /* Прокрученный текст не должен заезжать в верхний/нижний padding. */
+  -webkit-mask-image:linear-gradient(transparent 10px, #000 10px, #000 calc(100% - 10px), transparent calc(100% - 10px));
+  mask-image:linear-gradient(transparent 10px, #000 10px, #000 calc(100% - 10px), transparent calc(100% - 10px));
 }
 #composer textarea::-webkit-scrollbar{ display:none; width:0; height:0; }
 #composer textarea:disabled{ color:var(--ink); cursor:default; }
@@ -53,7 +56,7 @@
 @media (hover: hover) and (pointer: fine){ .send-btn:hover{ background:var(--paper); color:var(--ink); } }
 #file-input{ display:none; }
 #mic-btn.active{ background:var(--ink); color:var(--paper); }
-/* Тап/зажатие (voice-recorder.js, video-note.js): без скролла, выделения и callout. */
+/* Тап/зажатие (mic-gesture.js, video-note.js): без скролла, выделения и callout. */
 #mic-btn{ touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 
 /* ---------- запись голосового сообщения ---------- */
@@ -75,3 +78,5 @@
 .upload-bar::-webkit-progress-bar{ background:transparent; }
 .upload-bar::-webkit-progress-value{ background:var(--ink); }
 .upload-bar::-moz-progress-bar{ background:var(--ink); }
+
+#upload-label{ min-width:0; max-width:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

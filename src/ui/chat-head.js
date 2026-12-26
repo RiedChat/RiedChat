@@ -6,10 +6,10 @@ import { html, raw, setHTML } from '../core/safe-html.js';
 import { state, activeMessages } from '../core/state.js';
 import { collapseWs } from '../core/text-patterns.js';
 import { omemo } from '../crypto/omemo/state.js';
-import { mediaLabel } from '../features/message-swipe/shared.js';
 import { t } from '../i18n/t.js';
 
 import { contactAvatarHtml } from './contact-view.js';
+import { mediaLabel, labelHtml } from './media-labels.js';
 
 // ---------- CHAT HEAD ----------
 export function renderChatHead(){
@@ -53,7 +53,7 @@ function replyBarMode(){
     verbKey: 'chatHead.replyVerb',
     author: reply ? reply.author : '',
     // Для медиа state.replyTo.text - сырая ссылка (нужна для тела ответа); в превью подменяем на метку, как в цитате (message-body-html.js).
-    text: reply ? (reply.kind ? mediaLabel(reply.kind, reply.text) : reply.text) : '',
+    text: reply ? (reply.kind ? mediaLabel(reply.kind, reply.text) : labelHtml(reply.text)) : '',
   };
 }
 
@@ -67,5 +67,5 @@ export function renderReplyBar(){
   bar.title = t(mode.titleKey);
   $('reply-bar-verb').textContent = t(mode.verbKey);
   $('reply-bar-author').textContent = mode.author;
-  $('reply-bar-text').textContent = mode.text;
+  setHTML($('reply-bar-text'), html`${mode.text}`);
 }

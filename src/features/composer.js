@@ -1,21 +1,40 @@
 // ===================== features/composer.js =====================
 // Поле ввода: авто-высота textarea, переключение микрофон/отправка (как в Telegram), отправка по клику/Enter.
 import { $, isNearBottom, scrollToBottom, keepFocus } from '../core/dom-utils.js';
+import { hasModule } from '../core/modules.js';
+import { state } from '../core/state.js';
 import { sendCurrentMessage } from '../net/messaging/outgoing/compose.js';
+import { cancelUpload } from '../net/upload/transport.js';
+import { cancelEdit } from '../ui/cancel-edit.js';
+import { renderReplyBar } from '../ui/chat-head.js';
 
 export function wireComposer(){
     const input = $('msg-input');
+    const hasMic = hasModule('voice') || hasModule('video-note');
     const updateComposerButtons = () => {
       const hasText = input.value.trim() !== '';
-      $('mic-btn').hidden = hasText;
-      $('send-btn').hidden = !hasText;
+      $('mic-btn').hidden = !hasMic || hasText;
+      $('send-btn').hidden = hasMic && !hasText;
     };
     updateComposerButtons();
+
+    // Клик по прогресс-бару отменяет текущий файл (xhr.abort()); остальные в очереди (net/upload.js:_uploadChain) продолжают.
+    $('upload-progress').addEventListener('click', () => cancelUpload());
 
     // Клик по <button> переносит фокус на кнопку, и мобильный браузер закрывает клавиатуру после каждой отправки.
     // preventDefault() на mousedown отменяет перенос фокуса, click при этом срабатывает.
     keepFocus($('send-btn'));
     keepFocus($('mic-btn'));
+
+    // Плашка - div, фокус не переносит, клавиатура на мобильных не закрывается. Общая для цитаты и редактирования (ui/chat-head.js:renderReplyBar): клик закрывает активное состояние.
+    $('reply-bar').addEventListener('click', () => {
+      if(state.editing){
+        cancelEdit();
+        return;
+      }
+      state.replyTo = null;
+      renderReplyBar();
+    });
 
     const send = () => {
       sendCurrentMessage();

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('../../../../src/core/state.js', () => ({ state: { connection: { connected: true } } }));
 vi.mock('../../../../src/core/dom-utils.js', () => ({ toast: vi.fn() }));
 vi.mock('../../../../src/crypto/omemo/state.js', () => ({
   omemo: {

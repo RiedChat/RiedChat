@@ -65,7 +65,12 @@ Object.assign(omemo, {
     }
     const devicesEl = itemsEl.querySelector('item > devices');
     if(!devicesEl) return;
-    this._applyPushedDeviceList(bareJid, parseDeviceIds(devicesEl));
+    const ids = parseDeviceIds(devicesEl);
+    this._applyPushedDeviceList(bareJid, ids);
+    // XEP-0384: если нас нет в собственном списке, публикуемся заново.
+    if(bareJid === this.myBareJid && this.ready && !this._retracting && !ids.includes(this.deviceId)){
+      this._publishDeviceList().catch(e => debugLog('devicelist(v2): повторная публикация не удалась: ' + e.message));
+    }
   },
 
   // Единственное место записи deviceListCache/chatSupport. К ids добавляются learnedDevices
@@ -80,7 +85,31 @@ Object.assign(omemo, {
     if(confirmed !== undefined) rec.confirmed = confirmed;
     this.deviceListCache[bareJid] = rec;
     this.chatSupport[bareJid] = merged.length > 0;
+    this._noticeDevices(bareJid, merged);
     return merged;
+  },
+
+  // Помечает новые устройства контакта сразу, как о них стало известно (PEP-пуш, fetch, входящее сообщение),
+  // и сообщает подписчику onNewDevice. Первый увиденный список - обычный TOFU, не новинка.
+  // Очередь: параллельные вызовы иначе приняли бы часть первого списка за новые устройства.
+  _noticeDevices(bareJid, ids){
+    const run = async () => {
+      if(!this.store || bareJid === this.myBareJid || !ids.length) return;
+      const hadKnown = await this.store.hasAnyKnownDevice(bareJid);
+      let flagged = false;
+      for(const id of ids){
+        if(await this.store.isKnownDevice(bareJid, id)) continue;
+        await this.store.markDeviceKnown(bareJid, id);
+        if(!hadKnown) continue;
+        await this.store.flagNewDevice(bareJid, id);
+        flagged = true;
+        debugLog('OMEMO: у ' + bareJid + ' появилось новое устройство id=' + id);
+      }
+      if(flagged) this.onNewDevice?.(bareJid);
+    };
+    this._noticeQueue = (this._noticeQueue || Promise.resolve()).then(run)
+      .catch(e => debugLog('OMEMO: учёт новых устройств ' + bareJid + ' FAIL: ' + e.message));
+    return this._noticeQueue;
   },
 
   // Параллельные вызовы для одного bareJid (несколько сообщений подряд, шифрование + расшифровка) делят один IQ.
@@ -108,6 +137,11 @@ Object.assign(omemo, {
 
     // PEP-узел может врать (мёртвый item старого клиента). learnedDevices (реально виденные sid) надёжнее,
     // объединение делает _setDeviceList.
+    // Сбой обновления не стирает уже известный список.
+    if(pepIds === null && this.deviceListCache[bareJid]?.ids.length){
+      return this.deviceListCache[bareJid].ids;
+    }
+
     if(pepIds === null && !this.learnedDevices[bareJid]){
       // Ни PEP, ни история ничего не дали - устройств нет, но confirmed:false:
       // повтор через FAILED_FETCH_RETRY_MS, а не через STALE_FALLBACK_MS.

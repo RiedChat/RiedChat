@@ -2,14 +2,15 @@
 // Разбор и применение обычного входящего сообщения (если ни один earlyHandler не сработал).
 import { debugLog } from '../../../core/debug-log.js';
 import { toast, nickOf } from '../../../core/dom-utils.js';
+import { runHookLoaded } from '../../../core/modules.js';
 import { state, ensureChat } from '../../../core/state.js';
 import { omemo } from '../../../crypto/omemo/state.js';
 import { t } from '../../../i18n/t.js';
 import { appendMessage } from '../../../ui/chat-view/render-messages.js';
+import { isChatSeen } from '../../../ui/chat-view/unread-tracking.js';
 import { patchRosterRow } from '../../../ui/roster.js';
 import { history } from '../../history.js';
 import { parseIncomingBody } from '../../message-body-parser.js';
-import { sendDisplayedMarker } from '../displayed-marker.js';
 
 export async function handleIncomingMessage(stanza, bare, type){
   debugLog('<message> от ' + stanza.getAttribute('from') + ' type=' + type + ' encrypted=' + !!stanza.querySelector('encrypted') + ' body=' + !!stanza.querySelector('body'));
@@ -30,9 +31,10 @@ export async function handleIncomingMessage(stanza, bare, type){
   // markable=true - только если отправитель просил подтверждение прочтения (XEP-0333), иначе маркер не шлём.
   const incomingId = stanza.getAttribute('id') || crypto.randomUUID();
   const wantsMarker = !!stanza.querySelector('markable');
-  // read:true только если чат сейчас открыт - иначе сообщение попадёт под плашку "Непрочитанные сообщения"
-  // (ui/chat-view/render-messages.js:renderMessages).
+  // read:true только если пользователь реально видит низ этого чата (проверяем до push),
+  // иначе собеседник получил бы ложное «прочитано».
   const isActiveChat = state.activeChat === bare;
+  const seen = isChatSeen(bare);
   // XEP-0203: сообщение, придержанное сервером (mod_offline), приходит с <delay xmlns='urn:xmpp:delay' stamp='...'/> -
   // реальное время отправки. Без него Date.now() показывал бы время получения, а не отправки.
   const stamp = stanza.querySelector('delay')?.getAttribute('stamp');
@@ -41,7 +43,7 @@ export async function handleIncomingMessage(stanza, bare, type){
   // (omemo.chatSupport[bare]===true) - признак даунгрейд-атаки (подмена <encrypted> на <body>).
   // ui/chat-view/render-messages.js рисует по флагу баннер-предупреждение (riedchat-security-plan.md, п.2).
   const downgraded = !encrypted && omemo.chatSupport[bare] === true;
-  state.messages[bare].push({id: incomingId, body, time, out:false, encrypted, downgraded, read: isActiveChat, markable: wantsMarker});
+  state.messages[bare].push({id: incomingId, body, time, out:false, encrypted, downgraded, read: seen, markable: wantsMarker});
   const newIdx = state.messages[bare].length - 1;
   history.saveThread(bare, state.messages[bare]);
   // Входящие НЕ учитываются в эвристике "доверенный контакт" (riedchat-security-plan.md, п.5):
@@ -52,9 +54,8 @@ export async function handleIncomingMessage(stanza, bare, type){
     // Дописываем одну строку, без полной перерисовки (render-messages.js:appendMessage,
     // riedchat-perf-notes.md, п.1 - иначе пересоздавались все медиа-пузыри).
     appendMessage(newIdx);
-    // Чат открыт, read:true уже стоит - markChatRead() изменений не заметит и подтверждение не отправит.
-    // Шлём явно, иначе собеседник не увидит вторую галочку, пока мы не переоткроем чат.
-    if(wantsMarker) sendDisplayedMarker(bare, incomingId);
+    // read:true уже стоит - markChatRead() подтверждение не отправит, шлём явно.
+    if(seen && wantsMarker) runHookLoaded('sendDisplayed', bare, incomingId);
   }
   // Обновляем только строку контакта (превью/непрочитанные): roster.js:patchRosterRow.
   // Для нового контакта без строки в DOM он сам откатывается на полный renderRoster().

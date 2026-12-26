@@ -1,8 +1,8 @@
 .toast{
-  position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+  position:fixed; top:calc(72px + env(safe-area-inset-top, 0px)); left:50%; pointer-events:none; transform:translateX(-50%);
   background:var(--ink); color:var(--paper); padding:11px 20px; font-size:0.8125rem;
-  font-family:'IBM Plex Mono',monospace; z-index:100; display:none; max-width:80vw; text-align:center;
-  border-radius:var(--r-round);
+  font-family:'IBM Plex Mono',monospace; z-index:100; display:none; width:max-content; max-width:80vw; text-align:center;
+  border-radius:var(--r-md);
 }
 
 .modal-overlay{
@@ -17,7 +17,7 @@
 .modal-actions > button{ flex:1; }
 .modal-box h3{ font-size:1.0625rem; font-weight:700; margin-bottom:16px; }
 .modal-box .modal-desc{ font-size:0.7812rem; line-height:1.5; margin-bottom:16px; }
-.modal-close{ float:right; background:none; border:none; color:var(--ink); cursor:pointer; line-height:1; display:flex; align-items:center; justify-content:center; }
+.modal-close{ float:right; background:none; border:none; color:var(--ink); cursor:pointer; line-height:1; display:flex; align-items:center; justify-content:center; width:32px; height:32px; margin:-7px -7px 0 0; }
 .modal-close svg.icon-svg{ width:18px; height:18px; }
 
 .fingerprint-row{
@@ -45,102 +45,25 @@
 /* ---------- НАСТРОЙКИ ШРИФТА (свой шрифт + размер) ---------- */
 /* Стрелка градиентами в currentColor: видна в светлой теме и при инверсии на :focus. */
 .field select{
-  appearance:none; -webkit-appearance:none; padding-right:36px;
+  appearance:none; -webkit-appearance:none;
+  width:100%; min-height:40px; padding:9px 36px 9px 14px; border:1.5px solid var(--ink); border-radius:var(--r-sm);
+  background-color:var(--paper); color:var(--ink); font-family:'Inter',sans-serif; font-size:0.875rem; cursor:pointer;
   background-image:linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-repeat:no-repeat; background-position:calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size:6px 6px;
 }
 .field input[type="range"]{
   width:100%; margin-top:6px; accent-color:var(--ink); cursor:pointer;
 }
-.font-upload-row{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
-.font-upload-row .btn-secondary{ width:auto; padding:8px 14px; font-size:0.7188rem; }
-#font-upload-name{ margin-top:6px; word-break:break-all; }
 
 /* ---------- настройка "сжатие видео" (чекбокс + пояснение) ---------- */
 .checkbox-row{
-  display:flex; align-items:flex-start; gap:9px; cursor:pointer; font-size:0.8438rem; line-height:1.4;
+  display:flex; align-items:flex-start; gap:9px; cursor:pointer; font-size:0.8438rem; line-height:1.4; min-height:32px; padding:6px 0;
 }
-.checkbox-row input[type="checkbox"]{ width:16px; height:16px; margin-top:2px; flex-shrink:0; accent-color: var(--ink); cursor:pointer; }
+.checkbox-row input[type="checkbox"]{ width:20px; height:20px; flex-shrink:0; accent-color: var(--ink); cursor:pointer; }
 .field-hint{ font-size:0.7188rem; line-height:1.4; margin-top:5px; }
 
 
-/* ---------- ПОЛНОЭКРАННЫЙ ПРОСМОТР ФОТО/ВИДЕО ---------- */
-.media-viewer-overlay{ background:var(--paper); z-index:80; }
-.media-viewer-content{
-  max-width:94vw; max-height:94vh; display:flex; align-items:center; justify-content:center;
-}
-.media-viewer-content img,
-.media-viewer-content video{
-  max-width:94vw; max-height:94vh; width:auto; height:auto; object-fit:contain;
-  border-radius:var(--r-sm);
-}
-/* Кружок открывается в просмотрщике круглым: video-note-viewer ставится на .media-viewer-content (media-viewer.js). Квадрат 94vw/94vh, cover + border-radius:50%. */
-.media-viewer-content.video-note-viewer video{
-  width:min(94vw,94vh); height:min(94vw,94vh); max-width:min(94vw,94vh); max-height:min(94vw,94vh);
-  object-fit:cover; border-radius:50%;
-}
-.media-viewer-close{
-  position:absolute; top:18px; right:18px; z-index:2; width:40px; height:40px;
-  border:1.5px solid var(--ink); background:var(--paper); color:var(--ink);
-  border-radius:var(--r-round); line-height:1; cursor:pointer;
-  display:flex; align-items:center; justify-content:center;
-}
-.media-viewer-close svg.icon-svg{ width:20px; height:20px; }
-
-/* Кнопка-разворот поверх инлайн-видео (открывает .media-viewer-overlay); отдельный элемент со stopPropagation, controls не мешает. */
-.media-expand-btn{
-  position:absolute; top:8px; right:8px; z-index:3; width:30px; height:30px;
-  border:1.5px solid var(--ink); border-radius:var(--r-round); background:var(--paper); color:var(--ink);
-  font-size:0.9375rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;
-}
-.media-expand-btn svg.icon-svg{ width:16px; height:16px; }
-@media (hover: hover) and (pointer: fine){ .media-expand-btn:hover{ background:var(--ink); color:var(--paper); } }
-
-/* ---------- ОБОИ ЧАТА (в модалке профиля, рядом с аватаром) ---------- */
-.wallpaper-row{ display:flex; align-items:center; gap:14px; }
-.wallpaper-preview{
-  width:64px; height:64px; border-radius:var(--r-sm); border:1.5px solid var(--ink);
-  background:var(--paper) center/cover no-repeat; flex-shrink:0;
-}
-.wallpaper-actions{ display:flex; flex-direction:column; gap:8px; flex:1; }
-.wallpaper-actions .btn-secondary{ width:auto; padding:8px 14px; font-size:0.7188rem; }
-
-/* ---------- ПОИСК ПО СООБЩЕНИЯМ ---------- */
-.search-modal-box{ width:420px; }
-.search-results{ max-height:52vh; overflow-y:auto; margin-top:4px; }
-.search-empty{ font-size:0.7812rem; text-align:center; padding:18px 0; }
-.search-result-item{
-  padding:10px 4px; border-bottom:1px solid var(--ink); cursor:pointer;
-}
-.search-result-item:last-child{ border-bottom:none; }
-.search-result-meta{
-  font-family:'IBM Plex Mono',monospace; font-size:0.6562rem;
-  text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px;
-}
-.search-result-text{ font-size:0.8438rem; line-height:1.4; word-break:break-word; }
-.search-result-text .search-result-label-icon{ width:16px; height:16px; vertical-align:-3px; margin-right:4px; flex:none; }
-.search-result-text mark{ background:var(--ink); color:var(--paper); border-radius:3px; padding:0 2px; }
-
-/* Кнопки-фильтры типа вложения */
-.search-filters{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-.search-filter-btn{
-  font-family:inherit; font-size:0.7188rem; padding:6px 11px; border-radius:var(--r-round);
-  border:1px solid var(--ink); background:transparent; color:var(--ink); cursor:pointer;
-}
-.search-filter-btn.active{ background:var(--ink); color:var(--paper); border-color:var(--ink); }
-
-/* Результат-вложение: превью слева, автор/дата и подпись справа. */
-.search-result-media{ display:flex; align-items:center; gap:10px; }
-.search-result-thumb{
-  width:44px; height:44px; flex-shrink:0; border-radius:var(--r-sm); overflow:hidden;
-  background:var(--paper); display:flex; align-items:center; justify-content:center;
-}
-.search-result-thumb img, .search-result-thumb video{ width:100%; height:100%; object-fit:cover; display:block; }
-.search-thumb-fallback{ font-size:1.25rem; }
-.search-thumb-fallback svg.icon-svg{ width:20px; height:20px; vertical-align:middle; }
-.search-result-media-info{ min-width:0; flex:1; }
-
-/* Подсветка сообщения после перехода из поиска */
+/* Подсветка сообщения после перехода из поиска или по цитате (core/dom-utils.js:highlightRow) */
 .msg-row.search-highlight .bubble{ animation:search-flash 1.6s ease; }
 @keyframes search-flash{
   0%, 70%{ box-shadow:0 0 0 3px var(--ink); }
@@ -158,3 +81,18 @@
 .debug-panel{ position:fixed; bottom:0; left:0; right:0; z-index:99998; background:var(--paper); color:var(--ink); border-top:1px solid var(--ink); font:11px/1.4 monospace; }
 .debug-panel-head{ padding:6px 10px; background:var(--ink); color:var(--paper); cursor:pointer; }
 .debug-panel-body{ margin:0; padding:6px 10px; max-height:35vh; overflow:auto; white-space:pre-wrap; }
+
+/* ---------- разделы настроек (features/profile/sections.js) ---------- */
+.settings-menu{ display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.settings-menu[hidden], .settings-page[hidden], .settings-back[hidden]{ display:none; }
+.settings-item{
+  display:flex; flex-direction:column; gap:2px; text-align:left; padding:12px 14px; cursor:pointer;
+  background:none; color:var(--ink); border:1.5px solid var(--ink); border-radius:var(--r-sm); font-family:'Inter',sans-serif;
+}
+.settings-item-title{ font-size:0.9375rem; font-weight:700; }
+.settings-item-sub{ font-size:0.7188rem; }
+.settings-back{
+  display:flex; align-items:center; gap:6px; margin-bottom:12px; padding:0; cursor:pointer;
+  background:none; border:none; color:var(--ink); font-family:'Inter',sans-serif; font-size:0.8438rem;
+}
+.settings-subtitle{ font-size:0.875rem; font-weight:700; margin:4px 0 12px; }

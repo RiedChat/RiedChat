@@ -43,7 +43,7 @@ export function t(key, params){
 }
 
 // Переводы ключа во всех локалях (без повторов): строка уходит собеседнику на языке
-// отправителя и сверяется с другой локалью (см. features/message-swipe/shared.js).
+// отправителя и сверяется с другой локалью (см. ui/media-labels.js).
 export function tAll(key){
   return [...new Set(Object.values(LOCALES).map(d => lookup(d, key)).filter(v => v !== undefined))];
 }

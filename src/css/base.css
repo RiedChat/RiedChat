@@ -9,7 +9,7 @@
   --r-lg:22px;
   --r-round:999px;
 
-  /* Шрифт сообщений (features/font-settings.js) - только внутри #messages. */
+  /* Шрифт сообщений (modules/font-settings/) - только внутри #messages. */
   --chat-font-family: inherit;
   --chat-font-size: 0.9062rem;
 }
@@ -50,7 +50,7 @@ input, textarea{
   -webkit-text-fill-color: var(--ink);
 }
 
-::-webkit-scrollbar{ width:8px; }
+::-webkit-scrollbar{ width:4px; }
 ::-webkit-scrollbar-track{ background:transparent; }
 ::-webkit-scrollbar-thumb{ background:var(--ink); }
 
@@ -64,9 +64,6 @@ input, textarea{
   .reply-bar:hover,
   .icon-btn:hover,
   .back-btn:hover,
-  .media-viewer-close:hover,
-  .search-result-item:hover,
-  .search-filter-btn:hover,
   .roster-item:hover,
   .sticker-tile:hover,
   .icon-mini:hover,
@@ -77,3 +74,10 @@ input, textarea{
   .logout-btn:hover,
   .my-avatar-btn:hover{ background:var(--ink); color:var(--paper); }
 }
+
+/* Иконки внутри кнопок не перехватывают клики: target остаётся сама кнопка. */
+button .icon-svg, .sticker-tab-del .icon-svg{ pointer-events:none; }
+.call-btn .icon-svg{ width:26px; height:26px; }
+.video-note-stop-btn .icon-svg{ width:22px; height:22px; }
+.sticker-delete .icon-svg, .sticker-tab-del .icon-svg{ width:12px; height:12px; vertical-align:middle; }
+.debug-panel-head .icon-svg{ width:12px; height:12px; vertical-align:-2px; }

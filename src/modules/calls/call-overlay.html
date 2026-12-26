@@ -1,0 +1,43 @@
+<!-- Экран звонка: одна разметка на все состояния (входящий/исходящий/активный),
+     видимость конкретного набора кнопок и подписи переключает modules/calls/call-view.js
+     по S.call.status - см. modules/calls/. -->
+<div class="modal-overlay call-overlay" id="call-overlay">
+  <video id="call-remote-video" class="call-remote-video" autoplay playsinline></video>
+  <video id="call-local-video" class="call-local-video" autoplay playsinline muted></video>
+
+  <button type="button" class="call-minimize-btn" id="call-minimize-btn" title="Свернуть звонок">▁</button>
+
+  <div class="call-info">
+    <div class="avatar call-peer-avatar" id="call-peer-avatar">?</div>
+    <div class="call-peer-name" id="call-peer-name">-</div>
+    <div class="call-status-label" id="call-status-label">-</div>
+  </div>
+
+  <div class="call-actions" id="call-incoming-actions">
+    <button type="button" class="call-btn call-btn-decline" id="call-decline-btn" title="Отклонить"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#x-mark"></use></svg></button>
+    <button type="button" class="call-btn call-btn-accept" id="call-accept-btn" title="Принять"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#check"></use></svg></button>
+  </div>
+
+  <div class="call-actions" id="call-outgoing-actions">
+    <button type="button" class="call-btn call-btn-decline" id="call-cancel-btn" title="Отменить вызов"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#x-mark"></use></svg></button>
+  </div>
+
+  <div class="call-actions" id="call-active-actions">
+    <button type="button" class="call-btn call-btn-toggle call-btn-icon" id="call-mute-btn" title="Микрофон">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/>
+        <path d="M19 11a7 7 0 0 1-14 0"/>
+        <line x1="12" y1="18" x2="12" y2="22"/>
+        <line x1="8" y1="22" x2="16" y2="22"/>
+      </svg>
+    </button>
+    <button type="button" class="call-btn call-btn-toggle call-btn-icon" id="call-camera-btn" title="Камера">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="6" width="14" height="12" rx="2.5"/>
+        <path d="M16 10.5 22 7v10l-6-3.5Z"/>
+      </svg>
+    </button>
+    <button type="button" class="call-btn call-btn-toggle" id="call-switch-cam-btn" title="Сменить камеру"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#refresh" xlink:href="#refresh"></use></svg></button>
+    <button type="button" class="call-btn call-btn-decline" id="call-hangup-btn" title="Завершить звонок"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#x-mark"></use></svg></button>
+  </div>
+</div>

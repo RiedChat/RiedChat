@@ -10,8 +10,19 @@ const EDGE_THRESHOLD_PX = 600; // «у края» - за сколько px до 
 
 const windowByChat = new Map(); // chatJid -> { top, bottom } (индексы в списке сообщений)
 
+// Чат, для которого отложенная отрисовка прокрутит к низу (render-messages.js:appendMessage).
+let appendPinnedChat = null;
+export function setAppendPinned(chatJid){ appendPinnedChat = chatJid; }
+export function isAppendPinned(chatJid){ return appendPinnedChat === chatJid; }
+
 export function getWindow(chatJid){
   return windowByChat.get(chatJid) || null;
+}
+
+// В начало списка дописали count сообщений - окно должно указывать на те же самые.
+export function shiftWindow(chatJid, count){
+  const win = windowByChat.get(chatJid);
+  if(win){ win.top += count; win.bottom += count; }
 }
 
 export function resetWindow(chatJid){

@@ -1,0 +1,269 @@
+/* ---------- ОБОИ ЧАТА (в модалке профиля, рядом с аватаром) ---------- */
+.wallpaper-row{ display:flex; align-items:center; gap:14px; }
+.wallpaper-preview{
+  width:64px; height:64px; border-radius:var(--r-sm); border:1.5px solid var(--ink);
+  background:var(--paper) center/cover no-repeat; flex-shrink:0;
+}
+.wallpaper-actions{ display:flex; flex-direction:column; gap:8px; flex:1; }
+.wallpaper-actions .btn-secondary{ width:auto; padding:8px 14px; font-size:0.7188rem; }
+
+/* Обои шапки и панели ввода. */
+.chat-head.has-wallpaper, #composer.has-wallpaper{ background-size:cover; background-position:center; }
+/* Обводка текста цветом темы, чтобы он читался на любой картинке. */
+.chat-head.has-wallpaper .chat-head-title{ text-shadow:0 0 3px var(--paper), 0 0 6px var(--paper); }
+/* Поле ввода полупрозрачное, иначе обои видно только по краям. */
+#composer.has-wallpaper .composer-bar,
+#composer.has-wallpaper .reply-bar{ background:color-mix(in srgb, var(--paper) 60%, transparent); }
+#composer.has-wallpaper .composer-bar .icon-btn:not(.send-btn){ background:transparent; }
+/* Скин самого поля ввода; правила идут после фона панели, чтобы перекрыть его background. */
+#composer .composer-bar.has-wallpaper{ background-size:cover; background-position:center; }
+#composer .composer-bar.has-wallpaper .icon-btn:not(.send-btn){ background:transparent; }
+.wallpaper-row{ margin-bottom:12px; }
+
+/* Скины сообщений, текста и обводки. Классы и переменные стоят на <html>: текст есть и вне #messages. */
+html.skin-bubble #messages .msg-row .bubble:not(.media-only):not(.system){
+  background-image:var(--skin-bubble); background-size:240px 120px;
+}
+/* Скин фона подбирается под тему, поэтому исходящие берут цвета входящих. */
+html.skin-bubble #messages .msg-row.out .bubble:not(.system){ color:var(--ink); background-color:var(--paper); }
+/* Плашки поверх медиа (время, play, "прочитано") - тем же скином, а не сплошным цветом. */
+html.skin-bubble #messages .bubble-time.overlay,
+html.skin-bubble #messages .bubble-time .ticks.read,
+html.skin-bubble #messages .video-tap-load-play{ background-image:var(--skin-bubble); color:var(--ink); }
+
+/* Обводка: все пузыри, включая фото и видео. */
+html.skin-border #messages .msg-row .bubble:not(.system){
+  --bubble-fill:linear-gradient(var(--paper), var(--paper));
+  border:1.5px solid transparent;
+  background-image:var(--bubble-fill), var(--skin-border);
+  background-origin:padding-box, border-box; background-clip:padding-box, border-box;
+  background-size:240px 120px, 240px 120px;
+}
+html.skin-border:not(.skin-bubble) #messages .msg-row.out .bubble:not(.media-only):not(.system){
+  --bubble-fill:linear-gradient(var(--ink), var(--ink));
+}
+html.skin-bubble.skin-border #messages .msg-row .bubble:not(.media-only):not(.system){ --bubble-fill:var(--skin-bubble); }
+
+/* Текст: картинка повторяется плиткой, чтобы зерно не сглаживалось на коротких строках. */
+html.skin-text #messages .bubble-text,
+html.skin-text #messages .bubble-time,
+html.skin-text #messages .quote-block-text,
+html.skin-text .chat-head-name,
+html.skin-text .chat-head-sub,
+html.skin-text #composer textarea{
+  background-image:var(--skin-text); background-size:240px 120px;
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+html.skin-text #composer textarea::placeholder{ -webkit-text-fill-color:transparent; color:transparent; }
+html.skin-text #messages .bubble-text{ -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+html.skin-text #messages .bubble-text .media-embed{ -webkit-text-fill-color:currentColor; }
+/* Плашка времени: текст-скин внутри букв, фон плашки вторым слоем. */
+html.skin-text #messages .bubble-time.overlay{
+  background-image:var(--skin-text), linear-gradient(var(--paper), var(--paper));
+  background-size:240px 120px, cover; -webkit-background-clip:text, border-box; background-clip:text, border-box;
+}
+html.skin-text.skin-bubble #messages .bubble-time.overlay{ background-image:var(--skin-text), var(--skin-bubble); }
+/* Фон и обводка вместе: специфичность выше правила фона, иначе слой обводки теряется. */
+html.skin-bubble.skin-border #messages .msg-row .bubble:not(.media-only):not(.system){
+  background-image:var(--skin-bubble), var(--skin-border); background-size:240px 120px, 240px 120px;
+}
+/* text-shadow рисуется поверх background-clip:text и затемняет буквы. */
+html.skin-text .chat-head.has-wallpaper .chat-head-title{ text-shadow:none; }
+
+/* Скин интерфейса: только поверхности и текст самого приложения. Фото, видео, аватарки и обложки не затрагиваются. */
+html.skin-overlay .btn-primary,
+html.skin-overlay .send-btn,
+html.skin-overlay .toast,
+html.skin-overlay .roster-unread,
+html.skin-overlay .call-return-banner,
+html.skin-overlay .presence-dot.online,
+html.skin-overlay .fingerprint-trust.trusted,
+html.skin-overlay .field input:focus,
+html.skin-overlay .debug-panel-head,
+html.skin-overlay ::-webkit-scrollbar-thumb{
+  background-image:var(--skin-overlay); background-size:240px 240px;
+}
+html.skin-overlay.skin-bubble #sidebar,
+html.skin-overlay.skin-bubble #chat-area,
+html.skin-overlay.skin-bubble #login-screen,
+html.skin-overlay.skin-bubble .modal-overlay,
+html.skin-overlay.skin-bubble .modal-box,
+html.skin-overlay.skin-bubble .chat-menu-dropdown,
+html.skin-overlay.skin-bubble .search-wrap input,
+html.skin-overlay.skin-bubble .btn-secondary,
+html.skin-overlay.skin-bubble .settings-item,
+html.skin-overlay.skin-bubble .field input:not(:focus):not([type="range"]),
+html.skin-overlay.skin-bubble .avatar:not(:has(img)),
+html.skin-overlay.skin-bubble .my-avatar-btn:not(:has(img)){
+  background-image:var(--skin-bubble); background-size:240px 120px;
+}
+html.skin-overlay .sidebar-title,
+html.skin-overlay .roster-name,
+html.skin-overlay .roster-sub,
+html.skin-overlay .roster-empty,
+html.skin-overlay .modal-box h3,
+html.skin-overlay .modal-desc,
+html.skin-overlay .field label,
+html.skin-overlay .field-hint,
+html.skin-overlay .settings-item-title,
+html.skin-overlay .settings-item-sub,
+html.skin-overlay .settings-subtitle,
+html.skin-overlay #empty-state .glyph,
+html.skin-overlay #empty-state p{
+  background-image:var(--skin-overlay); background-size:240px 240px;
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+html.skin-border .chat-head,
+html.skin-border #composer,
+html.skin-border .sidebar-head,
+html.skin-border .search-wrap{ border-image:var(--skin-border) 4; }
+
+/* Любой светлый текст интерфейса (класс ставит text-skin.js). */
+html.skin-text .skin-txt{
+  background-image:var(--skin-text); background-size:240px 120px;
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; text-shadow:none;
+}
+
+/* ===================== Покрытие остальных элементов ===================== */
+/* Fallback в var() - обычные --ink/--paper: каждый скин можно загрузить отдельно. */
+
+/* Чёрные поверхности: фон сообщений / интерфейса. */
+html.skin-overlay.skin-bubble :is(.sticker-panel, .call-btn:not(.call-btn-accept), .call-minimize-btn, .media-viewer-close, .media-expand-btn,
+  .video-note-controls .icon-btn:not(.video-note-stop-btn, .send-btn), .downgrade-banner, .new-messages button, .debug-panel, .search-result-thumb:not([style])){
+  background-image:var(--skin-bubble); background-size:240px 120px;
+}
+html.skin-overlay.skin-bubble .sticker-panel :is(.sticker-tile, .icon-btn:not(.active)){ background-color:transparent; }
+html.skin-bubble #messages :is(.bubble.media-only, .video-ratio-box:not([style]), .video-note-box:not([style])){
+  background-image:var(--skin-bubble); background-size:240px 120px;
+}
+html.skin-bubble.skin-border #messages .msg-row .bubble.media-only:not(.system){
+  background-image:var(--skin-bubble), var(--skin-border); background-size:240px 120px, 240px 120px;
+}
+
+/* Рамки скруглённых элементов: border-image игнорирует radius, поэтому картинка слоем под прозрачной рамкой.
+   Пунктирные (отклонить, удалить, недоступно) не трогаем - пунктир несёт смысл. */
+html.skin-border :is(.modal-box, .chat-menu-dropdown, .omemo-badge:not(.unavailable), .reply-bar, .btn-primary:not(.danger, :disabled), .btn-secondary,
+  .saved-account, .saved-account button, .video-tap-load-play, .day-divider, .new-messages button, .downgrade-banner,
+  .fingerprint-trust, .settings-item, .icon-mini, .logout-btn, .my-avatar-btn, .add-contact, .avatar, .call-minimize-btn,
+  .call-btn:not(.call-btn-decline), .media-viewer-close, .media-expand-btn, .search-filter-btn, .sticker-panel, .sticker-tab:not(.sticker-add-tile),
+  .sticker-delete, .video-note-controls .icon-btn, .upload-bar, .track-avatar-fallback, .msg-row .track-avatar .track-play){
+  --fill:var(--skin-bubble, linear-gradient(var(--paper), var(--paper)));
+  border-color:transparent !important;
+  background-image:var(--fill), var(--skin-border) !important;
+  background-size:240px 120px, 240px 120px !important; background-position:0 0 !important;
+  background-origin:padding-box, border-box !important; background-clip:padding-box, border-box !important;
+}
+/* Поле ввода сообщения: у него своя картинка в style, поэтому рамка - кольцом поверх. */
+html.skin-border .composer-bar{ position:relative; border-color:transparent; }
+html.skin-border .composer-bar::after,
+html.skin-border .video-note-circle::after,
+html.skin-border #messages .msg-row.selected .bubble::after{
+  content:''; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none;
+  background:var(--skin-border) 0 0 / 240px 120px;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;
+}
+html.skin-border .video-note-circle{ position:relative; outline:none; }
+html.skin-border .video-note-circle::after{ border-radius:50%; padding:2px; z-index:1; }
+html.skin-border #messages .msg-row.selected .bubble{ outline:none; }
+html.skin-border #messages .msg-row.selected .bubble::after{ inset:2px; padding:2px; }
+
+/* Кружок: рамка пузыря сжимала бокс видео, и видео закрывало часть обводки. Кольцо рисуем поверх видео. */
+html.skin-border #messages .msg-row .bubble.media-only.video-note:not(.system){ border:0; }
+html.skin-border #messages .bubble.media-only.video-note .video-note-box::after{
+  content:''; position:absolute; inset:0; z-index:1; border-radius:50%; padding:1.5px; pointer-events:none;
+  background:var(--skin-border) 0 0 / 240px 120px;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;
+}
+
+/* Прямые линии. */
+html.skin-border :is(#sidebar, .fingerprint-row, .fingerprint-section-title, .upload-progress, .select-bar, .search-result-item,
+  .debug-panel, .debug-error-box){ border-image:var(--skin-border) 4; }
+
+/* Поля: текст, фон и рамка тремя слоями. */
+html:is(.skin-text, .skin-border) :is(.field input:not([type="range"], [type="checkbox"], :focus), .search-wrap input){
+  border-color:transparent !important;
+  background-image:var(--skin-text, linear-gradient(var(--ink), var(--ink))), var(--skin-bubble, linear-gradient(var(--paper), var(--paper))), var(--skin-border, linear-gradient(var(--ink), var(--ink))) !important;
+  background-size:240px 120px !important;
+  background-origin:padding-box, padding-box, border-box !important;
+  -webkit-background-clip:text, padding-box, border-box !important; background-clip:text, padding-box, border-box !important;
+  -webkit-text-fill-color:transparent;
+}
+html:is(.skin-text, .skin-border) .field select{
+  border-color:transparent;
+  background-image:linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%),
+    var(--skin-bubble, linear-gradient(var(--paper), var(--paper))), var(--skin-border, linear-gradient(var(--ink), var(--ink)));
+  background-size:6px 6px, 6px 6px, 240px 120px, 240px 120px;
+  background-position:calc(100% - 20px) 50%, calc(100% - 14px) 50%, 0 0, 0 0;
+  background-repeat:no-repeat, no-repeat, repeat, repeat;
+  background-origin:padding-box, padding-box, padding-box, border-box; background-clip:border-box, border-box, padding-box, border-box;
+}
+
+/* Белые элементы: скин интерфейса. */
+html.skin-overlay :is(.login-brand .dot, .recording-dot, .reply-bar:not(.editing) .reply-bar-accent, .unread-divider, .voice-play,
+  .voice-wave .bars i, .track-bar-fill, .track-bar-dot, .sticker-delete, .sticker-tab-del, .sticker-pack-add-btn:not(.added, :disabled)){
+  background-image:var(--skin-overlay) !important; background-size:240px 240px !important;
+}
+html.skin-overlay :is(.bubble .quote-block, .bubble .quote-thumb){ border-image:var(--skin-overlay) 4; }
+/* Кнопка play/pause залита скином интерфейса: значок цветом фона темы, иначе сливается с кнопкой. */
+html.skin-overlay #messages .msg-row .voice-play svg{ fill:var(--paper); }
+html.skin-overlay .upload-bar::-webkit-progress-value{ background:var(--skin-overlay); }
+html.skin-overlay .upload-bar::-moz-progress-bar{ background:var(--skin-overlay); }
+html.skin-overlay .video-note-circle{
+  background:conic-gradient(transparent calc(var(--progress, 0) * 1%), var(--paper) 0), var(--skin-overlay);
+}
+
+/* Чекбоксы и ползунок: нативные не принимают картинку. */
+html.skin-overlay :is(.checkbox-row input[type="checkbox"], #remember-me){
+  appearance:none; -webkit-appearance:none; position:relative; width:20px !important; height:20px; flex-shrink:0; border-radius:4px;
+  border:2px solid transparent;
+  background:var(--skin-bubble, linear-gradient(var(--paper), var(--paper))) padding-box, var(--skin-border, var(--skin-overlay)) border-box;
+}
+html.skin-overlay :is(.checkbox-row input[type="checkbox"], #remember-me):checked{ background:var(--skin-overlay) border-box; }
+html.skin-overlay :is(.checkbox-row input[type="checkbox"], #remember-me):checked::after{
+  content:'✓'; position:absolute; inset:0; display:grid; place-items:center; color:var(--paper); -webkit-text-fill-color:var(--paper); font:700 14px/1 sans-serif;
+}
+html.skin-overlay .field input[type="range"]{ appearance:none; -webkit-appearance:none; height:4px; padding:0; border:0; border-radius:2px; background:var(--skin-overlay); }
+html.skin-overlay .field input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:20px; height:20px; border-radius:50%; border:3px solid var(--paper); box-shadow:0 0 0 1px var(--ink); background:var(--skin-overlay);
+}
+
+/* Инвертированные состояния (белый фон): картинка интерфейса на фон, текст и иконки тёмные. */
+html:is(.skin-overlay, .skin-border) :is(.btn-primary:not(.danger, :disabled, :hover), .search-filter-btn.active, .sticker-manage-btn.active, .fingerprint-trust.trusted,
+  .call-btn-accept, .video-note-stop-btn, #mic-btn.active, .unread-divider, .field input:focus,
+  .call-overlay[data-muted="true"] #call-mute-btn, .call-overlay[data-camera-off="true"] #call-camera-btn){
+  --fill:var(--skin-overlay, linear-gradient(var(--ink), var(--ink)));
+  background-image:var(--fill), var(--skin-border, linear-gradient(var(--ink), var(--ink))) !important;
+}
+html:is(.skin-text, .skin-overlay) :is(.search-filter-btn.active, .search-filter-btn.active *,
+  .fingerprint-trust.trusted, .fingerprint-trust.trusted *, .unread-divider, .unread-divider *, .search-result-text mark){
+  -webkit-text-fill-color:var(--paper) !important; color:var(--paper);
+}
+html:is(.skin-text, .skin-overlay) :is(.search-filter-btn.active *,
+  .fingerprint-trust.trusted *, .unread-divider *){ background-image:none !important; }
+html.skin-text :is(.search-filter-btn.active, .fingerprint-trust.trusted, .unread-divider).skin-txt{ -webkit-background-clip:border-box !important; background-clip:border-box !important; }
+html.skin-overlay .search-result-text mark{ background-image:var(--skin-overlay); }
+html:is(.skin-overlay, .skin-text) :is(.search-filter-btn.active, .sticker-manage-btn.active, .call-btn-accept,
+  .video-note-stop-btn, #mic-btn.active, .sticker-delete, .sticker-tab-del,
+  .call-overlay[data-muted="true"] #call-mute-btn, .call-overlay[data-camera-off="true"] #call-camera-btn) svg{
+  stroke:var(--paper) !important; --icon-paint:var(--paper) !important;
+}
+
+/* Наведение мышью инвертирует кнопку так же. */
+@media (hover: hover) and (pointer: fine){
+  html:is(.skin-overlay, .skin-text, .skin-border) :is(.chat-menu-item, .reply-bar, .icon-btn:not(.send-btn), .back-btn, .roster-item, .icon-mini, .add-contact,
+    .btn-secondary, .saved-account button, .logout-btn, .my-avatar-btn, .search-result-item, .search-filter-btn, .media-viewer-close, .media-expand-btn):hover{
+    --fill:var(--skin-overlay, linear-gradient(var(--ink), var(--ink)));
+    background-color:var(--ink) !important; background-image:var(--fill), var(--skin-border, var(--fill)) !important;
+    -webkit-background-clip:border-box !important; background-clip:border-box !important;
+    color:var(--paper) !important; -webkit-text-fill-color:var(--paper) !important;
+  }
+  html:is(.skin-overlay, .skin-text) :is(.chat-menu-item, .reply-bar, .icon-btn:not(.send-btn), .back-btn, .icon-mini, .add-contact, .btn-secondary,
+    .saved-account button, .logout-btn, .search-result-item, .search-filter-btn):hover *,
+  html:is(.skin-overlay, .skin-text) .roster-item:hover .roster-meta, html:is(.skin-overlay, .skin-text) .roster-item:hover .roster-meta *{
+    color:var(--paper) !important; -webkit-text-fill-color:var(--paper) !important; background-image:none !important;
+  }
+  html:is(.skin-overlay, .skin-text) :is(.chat-menu-item, .icon-btn:not(.send-btn), .back-btn, .icon-mini, .btn-secondary, .logout-btn, .search-filter-btn,
+    .media-viewer-close, .media-expand-btn, .roster-item .roster-meta):hover svg{ stroke:var(--paper) !important; --icon-paint:var(--paper) !important; }
+  /* Основная и круглая кнопка отправки при наведении темнеют. */
+  html.skin-overlay :is(.btn-primary, .send-btn):hover{ background-image:var(--skin-bubble, none) !important; }
+}

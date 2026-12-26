@@ -2,6 +2,7 @@
 // Общая для sendMessage, editMessage и загрузки файлов проверка: исходящее уходит только зашифрованным OMEMO.
 // Не удалось зашифровать - возвращаем encryptedEl:null и показываем тост; вызывающий ничего не отправляет.
 import { toast } from '../../../core/dom-utils.js';
+import { state } from '../../../core/state.js';
 import { omemo } from '../../../crypto/omemo/state.js';
 import { t } from '../../../i18n/t.js';
 
@@ -16,15 +17,21 @@ export function notifyNotSent(reason){
 }
 
 // Возвращает {encryptedEl, reason}: reason не null только при encryptedEl:null -
-// 'omemo-unavailable' | 'all-devices-dead' | 'no-devices'.
+// 'offline' | 'omemo-unavailable' | 'all-devices-dead' | 'no-devices'.
 export async function encryptRequired(toJid, body){
+  const offline = () => {
+    toast(t('vcard.noConnection'));
+    return { encryptedEl:null, reason:'offline' };
+  };
+  if(!state.connection?.connected) return offline();
   if(!omemo.ready){
     notifyNotSent('omemo-unavailable');
     return { encryptedEl:null, reason:'omemo-unavailable' };
   }
   try{
     const encryptedEl = await omemo.encryptFor(toJid, body);
-    if(encryptedEl) return { encryptedEl, reason:null };
+    // Связь могла пропасть, пока шло шифрование.
+    if(encryptedEl) return state.connection?.connected ? { encryptedEl, reason:null } : offline();
   }catch(e){ console.warn('OMEMO encrypt failed', e); }
   const reason = omemo.encryptFailReason();
   notifyNotSent(reason);

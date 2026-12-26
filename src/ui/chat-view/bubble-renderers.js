@@ -3,14 +3,17 @@
 // Рендерер принимает сообщение/singleMedia и {lock, time, ticks}, возвращает {html} для setHTML.
 // Что догрузить после вставки в DOM, описывают data-media-* атрибуты на плейсхолдерах (media-placeholder.js:mediaAttrs).
 import { ICON_CHECK, icon } from '../../core/icons.js';
+import { hasModule } from '../../core/modules.js';
 import { cx, html, raw } from '../../core/safe-html.js';
 import { canAutoLoadImage } from '../../features/autoload-settings.js';
 import { t } from '../../i18n/t.js';
-import { fileNameOf, extOf } from '../../net/media/mime-kind.js';
+import { fileNameOf } from '../../net/media/mime-kind.js';
+import { stripLegacyPrefix } from '../media-labels.js';
 
-import { TAP_LOAD_CLASS, GLYPH_PLAY, deferredFrameHtml, photoTapBox, imageLinkHtml, loadingHtml, mediaAttrs, mediaLoadingSpan } from './media-placeholder.js';
+import { TAP_LOAD_CLASS, ICON_PLAY, deferredFrameHtml, photoTapBox, imageLinkHtml, loadingHtml, mediaAttrs, mediaLoadingSpan } from './media-placeholder.js';
 import { describeMedia } from './media-traits.js';
 import { formatMessageBody } from './message-body-html.js';
+import { textModeNotice } from './text-mode-notice.js';
 
 // Галочки только для исходящих: одна - отправлено, две - собеседник прислал <displayed> (XEP-0333). Для входящих пустой html.
 export function ticksHtml(m){
@@ -23,21 +26,16 @@ export function ticksHtml(m){
 // Рамка голосового/аудио - только текстовая метка. Класс video-tap-load даёт cursor:pointer; круглая play-кнопка рассчитана на оверлей фото/видео и тут не подходит.
 function voiceFrameHtml(holdOff){
   return holdOff
-    ? mediaLoadingSpan(GLYPH_PLAY, t('media.tapToLoad'))
+    ? mediaLoadingSpan(ICON_PLAY, t('media.tapToLoad'))
     : loadingHtml();
 }
 
 // Рамка фото/видео/кружка/стикера/файла.
 function mediaOnlyFrameHtml(m, { kind, url }, desc){
   // Превью из ссылки (thumb-codec.js) в desc.thumbDataUrl показывается сразу, до загрузки и тапа; только видео/кружки.
-  // Имя/расширение файла видны в aesgcm-ссылке до расшифровки: у своих - m.fileName (outgoing/send.js), у чужих - из ссылки.
-  let caption = '';
-  if(desc.holdOff && kind === 'file'){
-    const fileName = m.fileName || fileNameOf(url);
-    const fileExt = extOf(fileName).toUpperCase();
-    caption = html`<span class="file-tap-load-name">${fileName}${fileExt ? ' · ' + fileExt : ''}</span>`;
-  }
-  return deferredFrameHtml({ ...desc, tag: 'div', caption });
+  // Имя файла видно в aesgcm-ссылке до расшифровки: у своих - m.fileName (outgoing/send.js), у чужих - из ссылки.
+  const fileName = kind === 'file' ? m.fileName || fileNameOf(url) : '';
+  return deferredFrameHtml({ ...desc, tag: 'div', fileName });
 }
 
 // Время/замок/галочки одним <span> (в текстовом пузыре между lock и time стоит метка «изменено»).
@@ -60,11 +58,12 @@ function renderMediaBubble(m, singleMedia, ctx){
   const desc = describeMedia(url, { out: m.out, kind });
   const { holdOff, isNote } = desc;
   // kind - image/video/audio/file из kindOf.
+  const isFile = kind === 'file';
   return {
     html: mediaBubbleHtml({
-      bubbleClass: isVoice ? 'bubble voice-only' : 'bubble media-only' + (isNote ? ' video-note' : ''),
+      bubbleClass: isVoice ? 'bubble voice-only' : cx('bubble media-only', isNote && 'video-note', isFile && 'file-only'),
       attrs: html` data-kind="${kind}"`,
-      frameClass: cx('media-frame', holdOff && TAP_LOAD_CLASS),
+      frameClass: cx('media-frame', isFile && 'media-frame-file', holdOff && TAP_LOAD_CLASS),
       frameAttrs: mediaAttrs('deferrable', url, holdOff),
       frameHtml: isVoice ? voiceFrameHtml(holdOff) : mediaOnlyFrameHtml(m, singleMedia, desc),
       timeClass: 'bubble-time overlay' + (isVoice ? ' voice-overlay-time' : ''),
@@ -91,7 +90,7 @@ function renderPlainImageBubble(m, { url }, ctx){
   };
 }
 
-// Пак стикеров: здесь только плейсхолдер, карточку рисует features/stickers/pack-card.js после скачивания и разбора архива.
+// Пак стикеров: здесь только плейсхолдер, карточку рисует modules/stickers/pack-card.js после скачивания и разбора архива.
 function renderStickerPackBubble({ url }, ctx){
   return {
     html: mediaBubbleHtml({
@@ -110,15 +109,18 @@ function renderTextBubble(m, { lock, time, ticks }){
   // Пометка XEP-0308 (правка) рядом со временем.
   const edited = m.edited ? html`<span class="edited-tag">${t('message.edited')}</span>` : '';
   // quoteHtml/bodyHtml уже экранированы в formatMessageBody.
-  // Лог звонка хранит 📞 в m.body (текст переиспользуется в ростере/уведомлениях); в готовом bodyHtml меняем этот префикс на SVG-иконку.
-  const displayBodyHtml = m.call ? bodyHtml.replace(/^📞\s*/, icon('call', 'call-log-icon') + ' ') : bodyHtml;
-  return { html: html`<div class="bubble">${raw(quoteHtml)}${raw(displayBodyHtml)}<span class="bubble-time">${lock}${edited}${time}${ticks}</span></div>` };
+  // Лог звонка: иконка по флагу m.call; у старых записей префикс в тексте срезается.
+  const displayBodyHtml = m.call ? icon('call', 'call-log-icon') + ' ' + stripLegacyPrefix(bodyHtml) : bodyHtml;
+  return { html: html`<div class="bubble">${raw(quoteHtml)}${raw(displayBodyHtml ? `<span class="bubble-text">${displayBodyHtml}</span>` : '')}<span class="bubble-time">${lock}${edited}${time}${ticks}</span></div>` };
 }
 
 // Выбирает рендерер по singleMedia; без единственного медиа - текстовый.
 export function renderBubble(m, singleMedia, ctx){
   if(!singleMedia) return renderTextBubble(m, ctx);
+  // Текстовый режим: без data-media-* ничего не скачивается.
+  const notice = textModeNotice(singleMedia.kind, singleMedia.url, m.out);
+  if(notice) return { html: html`<div class="bubble">${notice}${timeSpan('bubble-time', ctx)}</div>` };
   if(singleMedia.kind === 'stickerpack') return renderStickerPackBubble(singleMedia, ctx);
   if(singleMedia.kind === 'audio' || singleMedia.encrypted) return renderMediaBubble(m, singleMedia, ctx);
-  return renderPlainImageBubble(m, singleMedia, ctx);
+  return hasModule('images') ? renderPlainImageBubble(m, singleMedia, ctx) : renderTextBubble(m, ctx);
 }

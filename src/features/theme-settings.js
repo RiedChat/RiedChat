@@ -21,5 +21,6 @@ export function wireThemeSettings(){
     const theme = e.target.checked ? 'light' : 'dark';
     applyTheme(theme);
     lsSet(KEY, theme);
+    window.dispatchEvent(new Event('riedchat:theme'));
   });
 }

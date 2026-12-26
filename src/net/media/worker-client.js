@@ -5,6 +5,7 @@ import { debugLog, errMsg } from '../../core/debug-log.js';
 
 let worker = null;
 let reqCounter = 0;
+let cacheKey = null;  // повторно отдаём пересозданному воркеру
 const pending = new Map();  // reqId -> {resolve, onProgress}
 
 function getWorker(){
@@ -31,7 +32,13 @@ function getWorker(){
     };
     worker.onerror = (e) => {
       debugLog('[media] ошибка воркера: ' + errMsg(e));
+      // Завершаем все ожидающие запросы, следующий request() создаст новый воркер.
+      worker.terminate();
+      worker = null;
+      pending.forEach(p => p.resolve({ ok:false, error: errMsg(e) }));
+      pending.clear();
     };
+    if(cacheKey) worker.postMessage({ type: 'set-cache-key', key: cacheKey });
   }
   return worker;
 }
@@ -40,6 +47,7 @@ function getWorker(){
 // (crypto/omemo-vault.js:getHistoryStorageKey). Воркер не имеет доступа к DOM/vault, поэтому
 // CryptoKey (структурно клонируемый, не раскрывается как сырые байты) передаётся один раз через postMessage.
 export function sendCacheKeyToWorker(key){
+  cacheKey = key;
   getWorker().postMessage({ type: 'set-cache-key', key });
 }
 

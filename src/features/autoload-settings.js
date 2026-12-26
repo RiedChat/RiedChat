@@ -29,6 +29,8 @@ export function canAutoLoadImage(out){
 // Показывать ли плашку "нажмите, чтобы загрузить" вместо автозагрузки. Единое место для голосовых, media-only пузырей и инлайн-медиа.
 // Ключ настройки - категория вложения (categoryOf): videonote/sticker или kind.
 export const shouldHoldOff = ({ out, url, kind }) => {
+  // Видео и кружки расшифровываются только по нажатию (память телефона).
+  if(kind === 'video') return true;
   if(out || media.getCached(url)?.status === 'done') return false;
   const key = categoryOf(kind, url);
   return key !== 'image' && !!autoload[key] && !autoload[key].load();

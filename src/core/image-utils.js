@@ -1,5 +1,5 @@
 // ===================== core/image-utils.js =====================
-// Утилиты файлов-изображений: сжатие в JPEG и чтение как есть (net/vcard.js, features/wallpaper/modal.js).
+// Утилиты файлов-изображений: сжатие в JPEG и чтение как есть (net/vcard.js, modules/wallpaper/modal.js).
 import { t } from '../i18n/t.js';
 
 // Новый <canvas> заданного размера (getContext вызывает сам вызывающий: 2d, captureStream и т.д.).

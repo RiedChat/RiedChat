@@ -1,0 +1,2 @@
+/* клик -> к цитируемому сообщению (quote-jump.js) */
+.bubble .quote-block{ cursor:pointer; }

@@ -5,7 +5,7 @@ import { debugLog, errMsg } from '../../core/debug-log.js';
 import { isAppActive, toast } from '../../core/dom-utils.js';
 import { state } from '../../core/state.js';
 import { lsSet } from '../../core/storage.js';
-import { getVaultBlob, ensureOmemoRawKey, flushVaultBlob, markVaultBlobDirty } from '../../crypto/omemo-vault.js';
+import { unlockVault, getVaultBlob, ensureOmemoRawKey, flushVaultBlob, markVaultBlobDirty } from '../../crypto/omemo-vault.js';
 import { t } from '../../i18n/t.js';
 import { setLoginStatus, setConnectBtnEnabled, setAutoConnecting } from '../../ui/login-screen.js';
 import { promptVaultPassphrase } from '../../ui/vault-modal.js';
@@ -29,8 +29,14 @@ export function connect(wsUrl, jid, pass, rememberMe){
     if(wasAlreadyActive) toast(restoreToastText);
   };
   setLoginStatus(t('connection.connectingStatus'));
-  state.connection = new Strophe.Connection(wsUrl);
-  state.connection.connect(jid, pass, async (status) => {
+  const connection = new Strophe.Connection(wsUrl);
+  state.connection = connection;
+  state.connectingSince = Date.now();
+  connection.connect(jid, pass, async (status) => {
+    if(connection !== state.connection) return;  // колбэк заменённого соединения
+    if([Strophe.Status.CONNFAIL, Strophe.Status.AUTHFAIL, Strophe.Status.DISCONNECTED, Strophe.Status.CONNECTED].includes(status)){
+      state.connectingSince = 0;
+    }
     if(status === Strophe.Status.CONNECTING){
       setLoginStatus(t('connection.establishing'));
     } else if(status === Strophe.Status.CONNFAIL){
@@ -38,7 +44,6 @@ export function connect(wsUrl, jid, pass, rememberMe){
     } else if(status === Strophe.Status.AUTHFAIL){
       failLogin(t('connection.wrongCredentials'), t('connection.restoreFailedWrongPassword'));
     } else if(status === Strophe.Status.DISCONNECTED){
-      if(isAppActive()) toast(t('connection.disconnected'));
       resetLoginForm();
     } else if(status === Strophe.Status.CONNECTED){
       state.myJid = state.connection.jid;
@@ -50,7 +55,19 @@ export function connect(wsUrl, jid, pass, rememberMe){
 // Учётка (persistAccount) и OMEMO data-key делят ОДИН зашифрованный блок (crypto/omemo-vault.js):
 // сначала правим оба только в памяти (ensureOmemoRawKey/persistAccount на диск не пишут),
 // затем один flushVaultBlob(). Иначе в 'android-native' - два BiometricPrompt за логин.
-      await ensureOmemoRawKey(state.myBareJid, promptVaultPassphrase);
+      try{
+        await unlockVault(promptVaultPassphrase);
+        await ensureOmemoRawKey(state.myBareJid, promptVaultPassphrase);
+      }catch(e){
+// Отмена или неверная фраза: без ключа vault не продолжаем, возвращаем форму входа.
+        debugLog('[vault] вход прерван: ' + errMsg(e));
+        state.connection = null; // колбэк DISCONNECTED этого соединения игнорируется
+        connection.disconnect();
+        const detail = e?.name === 'OperationError' ? t('vault.errors.wrongPassphrase') : errMsg(e);
+        const text = t('connection.vaultUnlockFailed', {detail});
+        failLogin(text, text);
+        return;
+      }
       if(rememberMe){
         await persistAccount({wsUrl, jid, password: pass});
       } else {

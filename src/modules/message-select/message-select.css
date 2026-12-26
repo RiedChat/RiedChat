@@ -1,0 +1,18 @@
+/* ---------- ВЫБОР НЕСКОЛЬКИХ СООБЩЕНИЙ (локальное удаление) ---------- */
+/* Панель вместо .chat-head при #conversation.selecting (index.html, modules/message-select/). */
+.select-bar{
+  display:none; padding:16px 28px; border-bottom:1px solid var(--ink);
+  align-items:center; gap:14px;
+}
+#conversation.selecting .chat-head{ display:none; }
+#conversation.selecting .select-bar{ display:flex; }
+
+.select-bar-count{ font-weight:700; font-size:1rem; flex:1; min-width:0; }
+.select-bar-delete:disabled{ border-style:dashed; }
+
+/* При выборе тап не вызывает выделение текста/лупу. */
+#conversation.selecting #messages{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
+.msg-row.selected{ border-radius:var(--r-md); }
+#conversation.selecting .msg-row .bubble{ cursor:pointer; }
+.msg-row.selected .bubble{ outline:2px solid var(--ink); outline-offset:2px; }

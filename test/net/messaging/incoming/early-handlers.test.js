@@ -7,18 +7,14 @@ vi.mock('../../../../src/crypto/omemo/state.js', () => ({
 vi.mock('../../../../src/net/messaging/incoming/correction.js', () => ({
   handleCorrection: vi.fn(),
 }));
-vi.mock('../../../../src/net/messaging/displayed-marker.js', () => ({
-  handleDisplayedMarker: vi.fn(),
-}));
-vi.mock('../../../../src/net/messaging/incoming/call-signal.js', () => ({
-  handleCallSignal: vi.fn(),
+vi.mock('../../../../src/core/modules.js', () => ({
+  runHookLoaded: vi.fn(),
 }));
 
 import { earlyHandlers } from '../../../../src/net/messaging/incoming/early-handlers.js';
 import { omemo } from '../../../../src/crypto/omemo/state.js';
 import { handleCorrection } from '../../../../src/net/messaging/incoming/correction.js';
-import { handleDisplayedMarker } from '../../../../src/net/messaging/displayed-marker.js';
-import { handleCallSignal } from '../../../../src/net/messaging/incoming/call-signal.js';
+import { runHookLoaded } from '../../../../src/core/modules.js';
 
 // Плоский мок stanza: querySelector -> selectors, getAttribute -> attrs.
 function fakeStanza(selectors = {}, attrs = {}){
@@ -39,14 +35,14 @@ describe('earlyHandlers', () => {
     expect(() => h.handle()).not.toThrow();
   });
 
-  it('[1] call-signal с правильным namespace - совпадает и делегирует в handleCallSignal(stanza, bare)', async () => {
+  it('[1] call-signal с правильным namespace - совпадает и делегирует в хук callSignal(stanza, bare)', async () => {
     const h = earlyHandlers[1];
     const sigEl = { namespaceURI: NS_CALL };
     const stanza = fakeStanza({ 'call-signal': sigEl });
     expect(h.match(stanza)).toBe(true);
 
     await h.handle(stanza, 'alice@example.com');
-    expect(handleCallSignal).toHaveBeenCalledWith(stanza, 'alice@example.com');
+    expect(runHookLoaded).toHaveBeenCalledWith('callSignal', stanza, 'alice@example.com');
   });
 
   it('[1] элемент <call-signal> с чужим namespace - НЕ совпадает (не наш неймспейс)', () => {
@@ -75,14 +71,14 @@ describe('earlyHandlers', () => {
     expect(omemo.handlePubsubEvent).toHaveBeenCalledWith('alice@example.com', eventEl);
   });
 
-  it('[4] <displayed> с NS_CHAT_MARKERS - совпадает и делегирует в handleDisplayedMarker(bare, id)', () => {
+  it('[4] <displayed> с NS_CHAT_MARKERS - совпадает и вызывает хук displayedReceived(bare, id)', () => {
     const h = earlyHandlers[4];
     const displayedEl = { namespaceURI: NS_CHAT_MARKERS, getAttribute: (a) => (a === 'id' ? 'msg-7' : null) };
     const stanza = fakeStanza({ displayed: displayedEl });
     expect(h.match(stanza)).toBe(true);
 
     h.handle(stanza, 'alice@example.com');
-    expect(handleDisplayedMarker).toHaveBeenCalledWith('alice@example.com', 'msg-7');
+    expect(runHookLoaded).toHaveBeenCalledWith('displayedReceived', 'alice@example.com', 'msg-7');
   });
 
   it('обычное текстовое сообщение (ничего служебного) не совпадает ни с одним из обработчиков', () => {

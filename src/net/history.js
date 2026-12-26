@@ -96,14 +96,19 @@ export const history = {
   },
 
   loadAll(){ return historyThreads.loadAll(this.db, this.key); },
+  loadRecent(){ return historyThreads.loadRecent(this.db, this.key); },
+  loadOlder(onThread){ return historyThreads.loadOlder(this.db, this.key, onThread); },
 
   // Откладывает запись на SAVE_DEBOUNCE_MS; вызовы для того же jid схлопываются.
   // now: true - без debounce, одна запись на пачку изменений (массовое удаление); промис ждёт фактической записи.
   // Ошибка записи показывается тостом (reportWriteError) и не пробрасывается; context - что не удалось сохранить.
   saveThread(jid, messages, { now = false, context } = {}){
-    clearTimeout(this._pending.get(jid)?.timer);
-    const timer = now ? null : setTimeout(() => this._flush(jid, context), SAVE_DEBOUNCE_MS);
+    // throttle, а не debounce: непрерывный поток не должен откладывать запись бесконечно
+    let timer = this._pending.get(jid)?.timer ?? null;
+    if(now){ clearTimeout(timer); timer = null; }
+    else timer ??= setTimeout(() => this._flush(jid, context), SAVE_DEBOUNCE_MS);
     this._pending.set(jid, { timer, messages });
+    if(!now) historyThreads.journalTail(this.db, jid, messages, this.key);
     if(now) return this._flush(jid, context);
   },
 

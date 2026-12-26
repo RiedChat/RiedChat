@@ -13,7 +13,8 @@ Object.assign(omemo, {
   // сессия на них не установится, и если они единственные - сообщение уходит в открытую.
   async _isDeviceAlive(id){
     try{ await this._fetchBundle(this.myBareJid, id); return true; }
-    catch{ return false; }
+    // Мёртв только при явном отсутствии bundle; таймаут и прочие сбои - не повод вычёркивать устройство.
+    catch(e){ return !/item-not-found|empty bundle|bad bundle/.test(e.message); }
   },
 
   async _pruneDeadIds(ids){
@@ -33,7 +34,11 @@ Object.assign(omemo, {
 
   async _publishDeviceList(){
     let current = [];
-    try{ current = await this._fetchDeviceListRaw(this.myBareJid); }catch{ /* узла ещё нет */ }
+    try{ current = await this._fetchDeviceListRaw(this.myBareJid); }
+    catch(e){
+      // Пустым список считаем только если узла нет, иначе затрём id остальных устройств.
+      if(!e.message.includes('item-not-found')) throw e;
+    }
     // Дубли id в списке - одна из причин "засорения": убираем при каждой публикации.
     let ids = Array.from(new Set(current));
     if(!ids.includes(this.deviceId)) ids.push(this.deviceId);
@@ -64,6 +69,7 @@ Object.assign(omemo, {
   // (при следующем входе создаётся новый под новым deviceId). Вызывать ДО disconnect().
   async retractSelf(){
     if(!this.ready || !this.connection) return;
+    this._retracting = true; // пуш о собственном вычёркивании не должен вернуть нас в список
     await this._retractSelfFromDeviceList();
     await deleteNode(this.connection, NS_OMEMO_BUNDLES_PREFIX + this.deviceId);
     debugLog('[omemo] retractSelf: device ' + this.deviceId + ' вычеркнут из device-list, bundle-узел удалён, для ' + this.myBareJid);

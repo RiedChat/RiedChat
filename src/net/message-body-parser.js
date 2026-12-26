@@ -27,7 +27,8 @@ export async function parseMessageBody(el){
     try{ plain = await omemo.decryptStanza(el); }
     catch(e){ console.warn('parseMessageBody: ошибка расшифровки', e); }
     if(plain === null) return null;
-    return { body: plain, encrypted: true };
+    // failed: body - не текст отправителя, а заглушка об ошибке расшифровки.
+    return { body: plain, encrypted: true, ...(omemo.failedStanzas?.has(el) && { failed: true }) };
   }
   const bodyEl = el.querySelector('body');
   let body = bodyEl ? Strophe.getText(bodyEl) : '';

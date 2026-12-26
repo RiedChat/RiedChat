@@ -7,13 +7,13 @@ vi.mock('../../../../src/net/history.js', () => ({
   history: { saveThread: vi.fn().mockResolvedValue(undefined), reportWriteError: vi.fn() },
 }));
 vi.mock('../../../../src/net/message-body-parser.js', () => ({ parseIncomingBody: vi.fn() }));
-vi.mock('../../../../src/ui/chat-view/render-messages.js', () => ({ patchMessageBody: vi.fn() }));
+vi.mock('../../../../src/ui/chat-view/message-patch.js', () => ({ patchMessageBody: vi.fn() }));
 
 import { handleCorrection } from '../../../../src/net/messaging/incoming/correction.js';
 import { state } from '../../../../src/core/state.js';
 import { history } from '../../../../src/net/history.js';
 import { parseIncomingBody } from '../../../../src/net/message-body-parser.js';
-import { patchMessageBody } from '../../../../src/ui/chat-view/render-messages.js';
+import { patchMessageBody } from '../../../../src/ui/chat-view/message-patch.js';
 
 function fakeStanza({ targetId = 'm1', encrypted = false } = {}){
   return {

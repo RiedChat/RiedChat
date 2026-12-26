@@ -8,6 +8,8 @@ export const NS_OMEMO_BUNDLES_PREFIX = NS_OMEMO + ':bundles:';
 export const NS_PUBSUB = 'http://jabber.org/protocol/pubsub';
 export const NS_PUBSUB_EVENT = NS_PUBSUB + '#event';
 export const NS_HINTS = 'urn:xmpp:hints';
+export const NS_CARBONS = 'urn:xmpp:carbons:2';
+export const NS_FORWARD = 'urn:xmpp:forward:0';
 export const NS_DISCO_INFO = 'http://jabber.org/protocol/disco#info';
 // XEP-0115 Entity Capabilities: контакты узнают из presence про omemo:2:devices+notify, а мы отвечаем на их
 // disco#info - иначе push об изменении device-list не приходит и PEP приходится опрашивать вручную.
@@ -24,7 +26,7 @@ export const NS_VCARD_UPDATE = 'vcard-temp:x:update';
 // lastSeen (net/connection.js): работает, даже если мы были офлайн в момент выхода.
 export const NS_LAST = 'jabber:iq:last';
 // XEP-0308 Last Message Correction: <replace id='...'/> с id исправляемого сообщения
-// (net/messaging/outgoing.js:editMessage, net/messaging/incoming.js).
+// (modules/message-edit/send-edit.js:editMessage, net/messaging/incoming.js).
 export const NS_LAST_MESSAGE_CORRECTION = 'urn:xmpp:message-correct:0';
 
 // Не XEP: сигналинг звонков поверх RTCPeerConnection. <call-signal type="offer|answer|candidate|decline|hangup|busy" id="...">
@@ -32,11 +34,13 @@ export const NS_LAST_MESSAGE_CORRECTION = 'urn:xmpp:message-correct:0';
 // его в state.messages (net/messaging/incoming/call-signal.js). SDP/ICE - только внутри <encrypted>.
 export const NS_CALL = 'riedchat:call:0';
 
-// XEP-0215 External Service Discovery: список TURN/STUN у своего сервера (net/turn/extdisco.js).
+// XEP-0215 External Service Discovery: список TURN/STUN у своего сервера (modules/calls/extdisco.js).
 export const NS_EXTDISCO = 'urn:xmpp:extdisco:2';
 
 // Таймаут IQ-запросов (vCard, upload slot, OMEMO).
 export const IQ_TIMEOUT_MS = 15000;
+// vCard с GIF-аватаркой весит мегабайты: на мобильной сети 15 секунд не хватает.
+export const VCARD_TIMEOUT_MS = 180000;
 
 export const LS_KEY = 'xmppChatCreds';
 

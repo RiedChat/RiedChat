@@ -6,7 +6,7 @@
 }
 .chat-head .avatar{ width:38px; height:38px; font-size:0.8125rem; }
 .chat-head-title{ min-width:0; overflow:hidden; }
-.chat-head-name{ font-weight:700; font-size:1rem; display:flex; align-items:center; gap:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chat-head-name{ font-weight:700; font-size:1rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chat-head-sub{ font-size:0.7188rem; font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:.05em; overflow-wrap:break-word; white-space:normal; }
 .chat-head-right{ margin-left:auto; position:relative; display:flex; align-items:center; gap:8px; }
 

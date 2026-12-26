@@ -70,7 +70,7 @@ export const accountMap = (name) => {
 
 // Открывает IndexedDB с таймаутом: если другая вкладка держит старую версию, апгрейд блокируется и ни один
 // колбэк не срабатывает - промис отклоняется через 8 секунд.
-// opts: onUpgrade(db) - создать object store'ы;
+// opts: onUpgrade(db, oldVersion) - создать object store'ы;
 //       label + lockedMessage - при onblocked: лог '[label] ...' и тост lockedMessage;
 //       timeoutMessage - текст ошибки таймаута.
 export function openIndexedDb(dbName, version, {onUpgrade, label, lockedMessage, timeoutMessage} = {}){
@@ -89,7 +89,7 @@ export function openIndexedDb(dbName, version, {onUpgrade, label, lockedMessage,
       debugLog(label + ' indexedDB.open("' + dbName + '") заблокирован - есть другое открытое соединение к базе (другая вкладка/сессия этого чата)');
       if(lockedMessage) toast(lockedMessage);
     };
-    req.onupgradeneeded = () => onUpgrade?.(req.result);
+    req.onupgradeneeded = (ev) => onUpgrade?.(req.result, ev.oldVersion);
     req.onsuccess = () => {
       clearTimeout(timer);
       if(timedOut) req.result.close();

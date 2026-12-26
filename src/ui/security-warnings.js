@@ -1,5 +1,6 @@
 // ===================== ui/security-warnings.js =====================
 // Накопленные крипто-предупреждения по контакту при открытии чата: смена identity-ключа (identity-store.js:listPendingIdentityChanges) и новое OMEMO-устройство (listPendingDeviceChanges). Раньше логи писались, но до UI не доходили.
+import { state } from '../core/state.js';
 import { omemo } from '../crypto/omemo/state.js';
 import { t } from '../i18n/t.js';
 
@@ -15,9 +16,22 @@ async function warn({ title, desc, ok = t('security.checkFingerprint'), cancel =
 
 const idsOf = list => list.map(e => e.deviceId).join(', ');
 
-// Вызывается из app.js openChat(jid) после отрисовки чата.
-export async function checkSecurityWarnings(bareJid){
-  if(!omemo.ready || !omemo.store) return;
+// Проверки идут по одной: модалка общая, два showDialog подряд конфликтуют.
+let queue = Promise.resolve();
+
+// Вызывается из app.js openChat(jid) после отрисовки чата и при появлении нового устройства в открытом чате.
+export function checkSecurityWarnings(bareJid){
+  const run = () => showWarnings(bareJid);
+  queue = queue.then(run, run);
+  return queue;
+}
+
+omemo.onNewDevice = bareJid => {
+  if(state.activeChat === bareJid) checkSecurityWarnings(bareJid);
+};
+
+async function showWarnings(bareJid){
+  if(state.activeChat !== bareJid || !omemo.ready || !omemo.store) return;
   const store = omemo.store;
   // identifier identity-лога - libsignal-адрес "bareJid.deviceId": фильтруем по префиксу "<bareJid>." (а не по SignalProtocolAddress).
   const prefix = bareJid + '.';

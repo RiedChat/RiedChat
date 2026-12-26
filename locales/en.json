@@ -1,4 +1,7 @@
 {
+  "chat": {
+    "newMessages": "New messages"
+  },
   "login": {
     "brandLine": "XMPP / WEBSOCKET CLIENT",
     "title": "RiedChat",
@@ -16,7 +19,6 @@
   "sidebar": {
     "myProfileTitle": "My profile: nickname and avatar",
     "logoutTitle": "Log out of account",
-    "logoutBtn": "Log out",
     "searchPlaceholder": "Search",
     "addContact": "Add contact",
     "emptyStateTitle": "RiedChat",
@@ -26,8 +28,7 @@
   "roster": {
     "youPrefix": "you: ",
     "fileFallback": "[file]",
-    "quotedPrefix": "↩ {quoted}",
-    "omemoAvailableTitle": "OMEMO available"
+    "quotedPrefix": "{quoted}"
   },
   "chatHead": {
     "online": "online",
@@ -65,12 +66,13 @@
   "vault": {
     "setupTitle": "Create a passphrase",
     "unlockTitle": "Enter your passphrase",
-    "setupDesc": "Device biometrics/PIN are unavailable - the saved account will be protected by this passphrase instead. It is never stored anywhere; if you forget it, you'll have to log in again and re-save the account.",
-    "unlockDesc": "The passphrase that previously protected the saved account on this device is required.",
+    "setupDesc": "Device biometrics/PIN are unavailable - this passphrase will protect the encryption keys and chat history on this device. It is needed even if the account is not remembered. The passphrase is not stored anywhere: without it this data cannot be decrypted.",
+    "unlockDesc": "Enter the passphrase that protects the encryption keys and chat history on this device.",
     "placeholder": "passphrase",
     "continueBtn": "Continue",
     "emptyError": "enter a passphrase",
     "errors": {
+      "wrongPassphrase": "wrong passphrase",
       "notSetup": "vault is not set up",
       "androidBridgeUnavailable": "AndroidVaultBridge is unavailable on this device",
       "passphraseRequired": "a passphrase is required",
@@ -99,8 +101,12 @@
     "chatClosedNotSent": "chat is closed - voice message not sent"
   },
   "wallpaper": {
+    "darkSet": "Dark theme skins",
+    "lightSet": "Light theme skins. Empty items use the inverted dark theme skin.",
+    "saveFailed": "failed to save the wallpaper: not enough space, pick a smaller image",
+    "archiveEmpty": "no matching images in the archive",
     "needImageFile": "an image file is needed",
-    "gifTooLarge": "GIF is too large (max 4 MB) - choose a smaller file",
+    "gifTooLarge": "GIF is too large (max 20 MB) - choose a smaller file",
     "imageProcessError": "failed to process the image: {error}"
   },
   "videoNote": {
@@ -112,13 +118,14 @@
     "startFailed": "failed to start video recording: {error}"
   },
   "stickers": {
+    "unavailable": "Stickers are disabled",
     "already": "Already added",
     "add": "Add",
     "adding": "Adding…",
-    "added": "Added ✓",
+    "added": "Added",
     "countSuffix": "{count} stickers",
     "addFailed": "failed to add the pack",
-    "loadFailed": "⚠️ failed to load the sticker pack",
+    "loadFailed": "failed to load the sticker pack",
     "createPackFirst": "create a pack first",
     "deleteStickerTitle": "Delete sticker?",
     "deleteStickerDesc": "You won't be able to send it until you upload it again.",
@@ -147,6 +154,7 @@
   },
   "profile": {
     "needImageFile": "an image file is needed",
+    "avatarTooLarge": "the avatar image is too large (max 10 MB)",
     "imageProcessError": "failed to process the image: {error}",
     "saved": "profile saved",
     "offlineNotice": "you're offline - the profile will be sent to contacts on next connection",
@@ -330,17 +338,15 @@
     "decline": "Decline"
   },
   "connection": {
+    "vaultUnlockFailed": "not signed in: {detail}",
     "loadHistoryFailed": "failed to load local chat history: {detail}",
-    "settingUpOmemo": "setting up OMEMO encryption...",
     "omemoUnavailable": "OMEMO unavailable: {detail}",
-    "omemoReady": "OMEMO ready - messages are encrypted by default",
     "connectingStatus": "connecting...",
     "establishing": "establishing connection...",
     "connectFailed": "failed to connect (check the WebSocket address)",
     "wrongCredentials": "wrong JID or password",
     "restoreFailedNetwork": "failed to restore the connection - check your network",
     "restoreFailedWrongPassword": "failed to restore the connection: wrong password",
-    "disconnected": "connection closed",
     "saveAccountFailed": "failed to save the account on the device: {detail}",
     "connectionLost": "connection lost - please log in again"
   },
@@ -357,5 +363,20 @@
     "pepNoResponse": "no response/timeout",
     "dbTimeout": "the OMEMO key database did not open within 8s - it is likely locked by another open tab/window of this chat",
     "dbLocked": "the OMEMO key storage won't open: close other tabs/windows with this chat and reload the page"
+  },
+  "app": {
+    "otherTab": "RiedChat is already open in another tab. Close it and reload this page."
+  },
+  "textMode": {
+    "tag": "[System]",
+    "audio": "an audio message",
+    "file": "a file",
+    "sentBy": "{name} sent {what}",
+    "sentByYou": "You sent {what}",
+    "image": "a photo",
+    "video": "a video",
+    "videonote": "a video note",
+    "sticker": "a sticker",
+    "stickerpack": "a sticker pack"
   }
 }

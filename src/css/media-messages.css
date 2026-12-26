@@ -14,7 +14,7 @@
 }
 /* Отличия от .video-ratio-box (messages.css): шире, без отступа/рамки/скругления. */
 .bubble.media-only .media-frame .video-ratio-box{
-  width:416px; min-width:234px; margin:0; border:none; border-radius:0;
+  width:416px; max-width:100%; min-width:234px; margin:0; border:none; border-radius:0;
 }
 .bubble.media-only .media-frame .media-loading{ display:block; padding:40px 20px; text-align:center; }
 /* Фолбэки после расшифровки (encrypted-media.js:renderDecrypted): ссылка вместо медиа, свои отступы. */
@@ -42,8 +42,7 @@
 .bubble.media-only .media-frame .video-note-box{ margin:0; border:none; }
 /* .media-expand-btn и video - как у .bubble .video-note-box (messages.css). */
 .bubble.media-only.video-note .bubble-time.overlay{
-  /* Пузырь круглый: угловой таймстамп выпадал бы за круг - центрируем по нижней точке. */
-  right:auto; left:50%; bottom:6px; transform:translateX(-50%);
+  right:auto;
 }
 
 /* Плашка "загрузить видео" при выключенной автозагрузке (profile.js, encrypted-media.js:loadDeferredMedia); рамка 16:9 как у видео. */
@@ -62,13 +61,6 @@
 /* Заглушка "загрузить картинку" (autoload-settings.js): как video-tap-load, иконка без сдвига. */
 .video-tap-load-play-svg{ padding-left:0; font-size:1.4rem; }
 
-/* Имя/тип файла на плашке generic-вложения (bubble-renderers.js). Фон плоский, поэтому color:inherit (у исходящих пузырь инвертирован - var(--ink) слился бы с фоном). Тень не нужна. */
-.file-tap-load-name{
-  position:absolute; left:8px; right:8px; bottom:10px;
-  text-align:center; color:inherit; font-size:.8rem; line-height:1.2;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-}
-
 /* Превью скачанного generic-файла (encrypted-media.js:loadEncryptedMedia): длинное имя обрезается многоточием. */
 .file-download-link{ display:flex; align-items:center; gap:6px; max-width:100%; line-height:1.2; }
 .file-download-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -78,3 +70,19 @@
   position:absolute; right:10px; bottom:8px; z-index:2; margin-top:0;
   background:var(--paper); color:var(--ink); padding:1px 6px; border-radius:var(--r-round);
 }
+
+/* Файл: время отдельной строкой под именем, а не оверлеем поверх него. */
+.bubble.media-only.file-only{ line-height:1.2; }
+.bubble.media-only.file-only .bubble-time.overlay{
+  position:static; display:flex; justify-content:flex-end; align-items:center; gap:4px;
+  padding:0 10px 6px; background:none; color:inherit;
+}
+.bubble.media-only.file-only .media-frame .media-loading{ padding:0; text-align:left; }
+
+/* Видео: время сверху слева, чтобы не лежало на полосе перемотки. Кружок: в левом нижнем углу, вне круга. */
+.bubble.media-only[data-kind="video"]:not(.video-note) .bubble-time.overlay{ top:8px; bottom:auto; left:10px; right:auto; }
+/* Время кружка - сверху по центру. line-height: у .media-only он 0, и плашка схлопывалась. */
+.bubble.media-only.video-note .bubble-time.overlay{ top:8px; bottom:auto; left:50%; transform:translateX(-50%); line-height:1.4; white-space:nowrap; }
+
+/* Время поверх медиа не растёт выше 12px вслед за шрифтом чата, иначе перекрывает плеер. */
+.bubble .bubble-time.overlay, .bubble .bubble-time.overlay .lock{ font-size:min(calc(var(--chat-font-size, 0.9062rem) * 0.6897), 0.75rem); }

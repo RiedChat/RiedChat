@@ -1,0 +1,19 @@
+<dialog class="modal-dialog" id="search-modal">
+  <div class="modal-box search-modal-box">
+    <button type="button" class="modal-close" id="search-modal-close"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#x-mark" xlink:href="#x-mark"></use></svg></button>
+    <h3>Поиск по сообщениям</h3>
+    <div class="field">
+      <input id="search-modal-input" type="text" placeholder="Введите текст для поиска" autocomplete="off">
+    </div>
+    <div class="search-filters" id="search-filters">
+      <button type="button" class="search-filter-btn active" data-filter="all"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#chat-bubble"></use></svg> Текст</button>
+      <button type="button" class="search-filter-btn" data-filter="image"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#photo"></use></svg> Фото</button>
+      <button type="button" class="search-filter-btn" data-filter="sticker"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#smile"></use></svg> Стикеры</button>
+      <button type="button" class="search-filter-btn" data-filter="video"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#camera"></use></svg> Видео</button>
+      <button type="button" class="search-filter-btn" data-filter="videonote"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#camera-photo"></use></svg> Кружки</button>
+      <button type="button" class="search-filter-btn" data-filter="audio"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#microphone"></use></svg> Аудио</button>
+      <button type="button" class="search-filter-btn" data-filter="file"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke="currentColor" class="icon-svg"><use href="#paper-clip"></use></svg> Файлы</button>
+    </div>
+    <div id="search-results" class="search-results"></div>
+  </div>
+</dialog>

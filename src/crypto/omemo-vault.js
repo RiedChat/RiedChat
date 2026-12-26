@@ -27,7 +27,7 @@ let dirty = false;
 const emptyBlob = () => ({ account: null, omemoKeys: {}, historyKeys: {} });
 
 // Выводит ключ vault (создаёт режим при первом обращении) - общий пролог операций с vault-блоком.
-async function unlockVault(passphraseProvider){
+export async function unlockVault(passphraseProvider){
   await vault.ensureSetup(passphraseProvider);
   return vault.unlock(passphraseProvider);
 }
@@ -56,7 +56,13 @@ const normalizeBlob = (raw) => ({ ...emptyBlob(), ...raw });
 export async function getVaultBlob(passphraseProvider){
   if(state.vaultBlob) return state.vaultBlob;
   const raw = lsGet(LS_KEY, null);
-  const data = isEncryptedRecord(raw) ? await vault.decrypt(await unlockVault(passphraseProvider), raw) : null;
+  let data = null;
+  if(isEncryptedRecord(raw)){
+    const key = await unlockVault(passphraseProvider);
+    try{ data = await vault.decrypt(key, raw); }
+    // Неверная фраза: не держим выведенный из неё ключ, иначе повторного запроса не будет.
+    catch(e){ state.vaultKey = null; throw e; }
+  }
   return (state.vaultBlob = normalizeBlob(data));
 }
 

@@ -33,6 +33,7 @@ export const omemo = {
   sessionCipherCache: {},// "jid:deviceId" -> SessionCipher
   chatSupport: {},       // bareJid -> true/false/undefined (есть ли OMEMO-устройства)
   ready: false,
+  failedStanzas: new WeakSet(), // станзы, вместо текста которых decryptStanza вернул заглушку об ошибке
 
   // Причина, по которой encryptFor() не вернул шифртекст: 'all-devices-dead' или 'no-devices'
   // (omemo/encrypt.js: lastEncryptFailReason).
@@ -117,8 +118,9 @@ export const omemo = {
     }
 
     try{
-      await this._publishDeviceList();
+      // Сначала bundle: id без bundle другое наше устройство сочтёт мёртвым и вычеркнет.
       await this._publishBundle();
+      await this._publishDeviceList();
       this._publishedKey = key;
       this._publishedAt = Date.now();
       debugLog('publish OK: device-list + bundle (omemo:2) опубликованы на ' + this.myBareJid);
